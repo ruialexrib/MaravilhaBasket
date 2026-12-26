@@ -1,0 +1,35 @@
+rules:
+  - id: android-network-overrides
+    languages: [java]
+    severity: ERROR
+    message: Keep platform TLS checks and disable redirects for authenticated calls.
+    pattern-either:
+      - pattern: $C.setHostnameVerifier(...)
+      - pattern: $C.setSSLSocketFactory(...)
+      - pattern: $C.setInstanceFollowRedirects(true)
+      - pattern: $C.setDefaultHostnameVerifier(...)
+  - id: android-log-sensitive-fields
+    languages: [java]
+    severity: ERROR
+    message: Keep credentials out of Android logs.
+    patterns:
+      - pattern: Log.$METHOD(..., $VALUE, ...)
+      - metavariable-regex:
+          metavariable: $VALUE
+          regex: '.*(admin|session|secret|token|password).*'
+  - id: worker-no-dynamic-code
+    languages: [javascript]
+    severity: ERROR
+    message: Do not execute dynamic code.
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: new Function(...)
+  - id: worker-no-request-logging
+    languages: [javascript]
+    severity: ERROR
+    message: Keep requests and credentials out of logs.
+    patterns:
+      - pattern: console.$METHOD(..., $VALUE, ...)
+      - metavariable-regex:
+          metavariable: $VALUE
+          regex: '.*(headers|admin|secret|token|body|password).*'

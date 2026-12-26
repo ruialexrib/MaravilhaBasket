@@ -1,0 +1,84 @@
+"""Check a built APK using Android SDK tools on the GitHub runner."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import xml.etree.ElementTree as ET
+import zipfile
+
+ANDROID = "{http://schemas.android.com/apk/res/android}"
+PACKAGE = "pt.ruialexrib.maravilhabasket"
+# Public certificate fingerprint of the locally signed v2.10 release.
+CERT = "7c54b77e3aea79336fd0d1289628519569ad7865249f0ba0e712df656dab45be"
+
+
+def require(condition, message):
+    if not condition:
+        raise SystemExit(message)
+
+
+def check_manifest(root, debug):
+    expected = PACKAGE + (".debug" if debug else "")
+    require(root.get("package") == expected, "Unexpected package ID")
+    permissions = [p.get(ANDROID + "name") for p in root if p.tag.startswith("uses-permission")]
+    require(set(permissions) == {"android.permission.INTERNET", "android.permission.RECORD_AUDIO"},
+            "Unexpected permissions")
+    app = root.find("application")
+    require(app is not None, "Missing application")
+    for flag in ("allowBackup", "usesCleartextTraffic"):
+        require(app.get(ANDROID + flag) == "false", f"Disable {flag}")
+    require(ANDROID + "networkSecurityConfig" not in app.attrib, "Review network security overrides")
+    if not debug:
+        require(app.get(ANDROID + "debuggable", "false") == "false", "Debuggable release")
+    components = [c for c in app if c.tag in ("activity", "activity-alias", "service", "receiver", "provider")]
+    require(len(components) == 1 and components[0].tag == "activity" and
+            components[0].get(ANDROID + "name") in (".Main", PACKAGE + ".Main"),
+            "Review Android components")
+
+
+def check_release(apk, metadata, root):
+    version = root.get(ANDROID + "versionName")
+    require(metadata["tagName"] == "v" + version, "Release tag differs from APK version")
+    assets = [a for a in metadata["assets"] if a["name"].endswith(".apk")]
+    require(len(assets) == 1 and assets[0]["name"] == apk.name, "Expected one release APK")
+    digest = hashlib.sha256(apk.read_bytes()).hexdigest()
+    require(assets[0].get("digest") == "sha256:" + digest, "GitHub digest mismatch")
+    require(digest in metadata["body"].split(), "Missing or mismatched SHA-256 in release notes")
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("mode", choices=["debug", "release"])
+    parser.add_argument("apk", type=Path)
+    parser.add_argument("--metadata", type=Path)
+    args = parser.parse_args()
+    debug = args.mode == "debug"
+    sdk = Path(os.environ["ANDROID_HOME"])
+    tools = sdk / "build-tools/35.0.0"
+    apk = args.apk.resolve()
+    result = subprocess.check_output([tools / "apksigner", "verify", "--print-certs", apk], text=True)
+    signers = re.findall(r"^Signer #[0-9]+ certificate SHA-256 digest: ([0-9a-f]+)$", result, re.M)
+    require(len(signers) == 1, "Expected exactly one APK signer")
+    require(signers[0] != CERT if debug else signers[0] == CERT, "Unexpected signing certificate")
+    xml = subprocess.check_output([sdk / "cmdline-tools/latest/bin/apkanalyzer", "manifest", "print", apk])
+    root = ET.fromstring(xml)
+    check_manifest(root, debug)
+    with zipfile.ZipFile(apk) as archive:
+        require(not any(re.search(r"(?i)(^|/)(secrets/|credentials/|\.env|[^/]+\.(p12|jks|keystore|pem|key|env)$)",
+                                  name) for name in archive.namelist()), "Sensitive APK entry")
+    if debug:
+        source = ET.parse("android/AndroidManifest.xml").getroot()
+        check_manifest(source, False)
+        for key in ("versionName", "versionCode"):
+            require(root.get(ANDROID + key) == source.get(ANDROID + key), "APK version mismatch")
+    else:
+        require(args.metadata, "Release metadata required")
+        check_release(apk, json.loads(args.metadata.read_text()), root)
+    print("APK policy and signature verified")
+
+
+if __name__ == "__main__":
+    main()

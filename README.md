@@ -9,6 +9,11 @@
 ![Version 2.10](https://img.shields.io/badge/version-2.10-111b2e)
 ![Android 8 or later](https://img.shields.io/badge/Android-8%2B-16835f?logo=android&logoColor=white)
 
+[![Android](https://github.com/ruialexrib/MaravilhaBasket/actions/workflows/android.yml/badge.svg)](https://github.com/ruialexrib/MaravilhaBasket/actions/workflows/android.yml)
+[![Security](https://github.com/ruialexrib/MaravilhaBasket/actions/workflows/security.yml/badge.svg)](https://github.com/ruialexrib/MaravilhaBasket/actions/workflows/security.yml)
+[![Docker](https://github.com/ruialexrib/MaravilhaBasket/actions/workflows/docker-security.yml/badge.svg)](https://github.com/ruialexrib/MaravilhaBasket/actions/workflows/docker-security.yml)
+[![Release](https://github.com/ruialexrib/MaravilhaBasket/actions/workflows/release-integrity.yml/badge.svg)](https://github.com/ruialexrib/MaravilhaBasket/actions/workflows/release-integrity.yml)
+
 **[Download the latest APK](https://github.com/ruialexrib/MaravilhaBasket/releases/latest)**
 
 Developed by [Rui Ribeiro](https://github.com/ruialexrib)
