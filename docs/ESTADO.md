@@ -8,13 +8,13 @@ Updated the manifest, About dialog and README for the private Android release. T
 
 Project documentation, four Codex skills and their metadata, CI, scripts, diagnostics and new Excel exports use English. Keep Android UI text and speech recognition in European Portuguese. Preserve paths, skill IDs, API names and JSON fields for compatibility. The private setup script now writes Family.txt and Administrator.txt alongside Worker.js. Existing files are unchanged.
 
-README.md includes the app overview, technology and a three-step setup guide. The SVG in docs/assets/ is based on android/res/drawable/icon.xml. Check rendering on GitHub after publication.
+README.md now focuses on installation and everyday use. Server setup, export formats, security and development instructions moved to docs/SETUP.md. Local links checked. No application or production changes. The SVG in docs/assets/ is based on android/res/drawable/icon.xml. Check rendering on GitHub after publication.
 
 Local validation passed for Compose configuration (debug and release with dummy paths), Docker test and debug builds, 17 address checks, SQLite Worker tests and private generator filenames in an isolated container. The debug APK signature and checksum passed. No device or Excel viewer test yet. No production changes. The initial Git import uses main for the private ruialexrib/MaravilhaBasket repository. The build directory and signing materials are excluded.
 
 ## Security work on version 2.9
 
-The Worker splits large backups across rows, grants existing devices a transition period for 90-day sessions and counts concurrent failed attempts atomically. Android requires identity confirmation before reusing a saved administrator code. An already open panel remains accessible. See README.md for Worker-first rollout and rollback limits.
+The Worker splits large backups across rows, grants existing devices a transition period for 90-day sessions and counts concurrent failed attempts atomically. Android requires identity confirmation before reusing a saved administrator code. An already open panel remains accessible. See docs/SETUP.md for Worker-first rollout and rollback limits.
 
 SQLite tests cover concurrent requests, expiry and recovery above 2 MB. The debug build reports obsolete Java options and deprecated API use. Test confirmation, cancellation and devices without a secure lock on Android. Validate the upgrade against a test D1 database.
 
