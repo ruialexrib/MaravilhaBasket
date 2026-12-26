@@ -1,5 +1,9 @@
 # Project status
 
+## Android 2.10 (12)
+
+Updated the manifest, About dialog and README for the private Android release. The local Docker release build passed the 17 address checks, SQLite Worker tests, APK signature verification and checksum verification. The signing certificate matches the supplied keystore. No earlier release APK was available for comparison. Verify an in-place update on a device. No Worker deployment, database changes or credential rotation. Server-side features depend on the deployed Worker version.
+
 ## Language and GitHub presentation
 
 Project documentation, four Codex skills and their metadata, CI, scripts, diagnostics and new Excel exports use English. Keep Android UI text and speech recognition in European Portuguese. Preserve paths, skill IDs, API names and JSON fields for compatibility. The private setup script now writes Family.txt and Administrator.txt alongside Worker.js. Existing files are unchanged.

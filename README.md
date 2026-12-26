@@ -6,7 +6,7 @@
 
 ### One shopping list for the whole family.
 
-![Version 2.9](https://img.shields.io/badge/version-2.9-111b2e)
+![Version 2.10](https://img.shields.io/badge/version-2.10-111b2e)
 ![Android 8 or later](https://img.shields.io/badge/Android-8%2B-16835f?logo=android&logoColor=white)
 ![Java](https://img.shields.io/badge/Java-21-37536e?logo=openjdk&logoColor=white)
 ![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-F38020?logo=cloudflare&logoColor=white)
@@ -66,7 +66,7 @@ Install Docker Desktop or Docker Engine with Compose v2. From the project root, 
 docker compose run --rm --build debug
 ```
 
-This runs the tests and generates a debug APK and its SHA-256 checksum. Install `build/MaravilhaBasket-2.9-debug.apk` on your phone. It can coexist with the release app.
+This runs the tests and generates a debug APK and its SHA-256 checksum. Install `build/MaravilhaBasket-2.10-debug.apk` on your phone. It can coexist with the release app.
 
 The default endpoint is deliberately invalid. If you already have your family's Worker URL and access code, skip to step 3.
 
