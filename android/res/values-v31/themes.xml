@@ -1,0 +1,6 @@
+<resources>
+<style name="Basket" parent="BaseBasket">
+<item name="android:windowSplashScreenBackground">#111b2e</item>
+<item name="android:windowSplashScreenAnimatedIcon">@drawable/icon</item>
+</style>
+</resources>

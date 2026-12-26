@@ -1,0 +1,663 @@
+package pt.ruialexrib.maravilhabasket;
+import android.app.*;
+import android.content.*;
+import android.os.*;
+import android.speech.RecognizerIntent;
+import android.graphics.drawable.*;
+import android.view.*;
+import android.widget.*;
+import java.util.*;
+import java.io.*;
+import java.net.*;
+import org.json.*;
+
+public class Main extends Activity {
+ final int navy=0xff111b2e, jade=0xff34d399, ink=0xff172033, gray=0xff58667b, line=0xffe5e9f0, white=0xffffffff, paper=0xfff5f7fb;
+ LinearLayout content,list;
+ TextView status,title;
+ EditText field;
+ Button finishBtn,tab,history;
+ SharedPreferences prefs;
+ String key="",last="";
+ boolean past,busy,login;
+ JSONArray current=new JSONArray();
+ Handler handler=new Handler(Looper.getMainLooper());
+ Runnable timer=new Runnable(){public void run(){if(page==0&&!login&&!busy&&!past)request("list",null);handler.postDelayed(this,5000);}};
+ int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
+ void bg(View v,int c){GradientDrawable g=new GradientDrawable();g.setColor(c);g.setCornerRadius(dp(11));if(c==white)g.setStroke(dp(1),line);v.setBackground(g);}
+ void pad(View v,int x,int y){v.setPadding(dp(x),dp(y),dp(x),dp(y));}
+ LinearLayout box(boolean vertical){LinearLayout b=new LinearLayout(this);b.setOrientation(vertical?1:0);b.setGravity(vertical?Gravity.TOP:Gravity.CENTER_VERTICAL);return b;}
+ void add(LinearLayout p,View v,int w,int h,int m){LinearLayout.LayoutParams l=new LinearLayout.LayoutParams(w<0?w:dp(w),h<0?h:dp(h),w==0||h==0?1:0);l.setMargins(0,dp(m),0,0);p.addView(v,l);}
+ TextView label(String s,int size,int c,boolean bold){TextView v=new TextView(this);v.setText(s);v.setTextSize(size);v.setTextColor(c);if(bold)v.setTypeface(null,1);v.setGravity(Gravity.CENTER_VERTICAL);return v;}
+ Button btn(String s,int color,View.OnClickListener action){Button b=new Button(this);b.setAllCaps(false);b.setText(s);b.setTextSize(15);b.setMinWidth(0);b.setMinimumWidth(0);b.setTextColor(color==navy?white:navy);bg(b,color);pad(b,6,0);b.setOnClickListener(action);return b;}
+ EditText input(String hint){EditText e=new EditText(this);e.setHint(hint);e.setTextColor(ink);e.setHintTextColor(gray);e.setTextSize(16);bg(e,white);pad(e,12,10);return e;}
+ void note(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
+ javax.crypto.SecretKey local;
+ String session="",deviceId="";
+ String random(int n){
+  byte[] bytes=new byte[n];new java.security.SecureRandom().nextBytes(bytes);
+  StringBuilder out=new StringBuilder();for(byte b:bytes)out.append(String.format(Locale.ROOT,"%02x",b&255));return out.toString();
+ }
+ String seal(String name,String value)throws Exception{
+  javax.crypto.Cipher c=javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+  c.init(javax.crypto.Cipher.ENCRYPT_MODE,local);c.updateAAD(name.getBytes("UTF-8"));
+  return android.util.Base64.encodeToString(c.getIV(),2)+"."+android.util.Base64.encodeToString(c.doFinal(value.getBytes("UTF-8")),2);
+ }
+ String read(String name,String fallback)throws Exception{
+  String raw=prefs.getString(name,null);if(raw==null)return fallback;
+  int p=raw.indexOf('.');
+  javax.crypto.Cipher c=javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+  c.init(javax.crypto.Cipher.DECRYPT_MODE,local,new javax.crypto.spec.GCMParameterSpec(128,android.util.Base64.decode(raw.substring(0,p),2)));
+  c.updateAAD(name.getBytes("UTF-8"));
+  return new String(c.doFinal(android.util.Base64.decode(raw.substring(p+1),2)),"UTF-8");
+ }
+ long splashEnd;
+ final Runnable enterApp=()->{
+  if(isFinishing()||isDestroyed())return;
+  splashEnd=0;
+  screen();
+ };
+ protected void onSaveInstanceState(Bundle out){
+  out.putLong("introUntil",splashEnd);
+  super.onSaveInstanceState(out);
+ }
+ void launch(Bundle saved){
+  long now=SystemClock.elapsedRealtime();
+  splashEnd=saved==null?now+2000:Math.min(now+2000,saved.getLong("introUntil",0));
+  if(splashEnd<=now){enterApp.run();return;}
+  login=true;
+  LinearLayout intro=box(true);
+  intro.setGravity(Gravity.CENTER);
+  intro.setFitsSystemWindows(true);
+  intro.setBackgroundColor(navy);
+  pad(intro,16,6);
+  boolean small=getResources().getConfiguration().screenHeightDp<480;
+  ImageView logo=new ImageView(this);
+  logo.setImageResource(getResources().getIdentifier("icon","drawable",getPackageName()));
+  int size=small?96:156;
+  add(intro,logo,size,size,0);
+  TextView brand=label("MaravilhaBasket",32,white,true);
+  brand.setGravity(Gravity.CENTER);brand.setMaxLines(1);
+  brand.setAutoSizeTextTypeUniformWithConfiguration(16,32,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+  android.text.SpannableString word=new android.text.SpannableString("MaravilhaBasket");
+  word.setSpan(new android.text.style.ForegroundColorSpan(jade),9,word.length(),0);
+  brand.setText(word);
+  add(intro,brand,-1,48,0);
+  View dash=new View(this);bg(dash,jade);add(intro,dash,36,3,small?8:24);
+  TextView author=label("Desenvolvido por Rui Ribeiro",16,white,true);
+  author.setGravity(Gravity.CENTER);
+  add(intro,author,-1,-2,small?10:24);
+  TextView github=label("GitHub  ·  @ruialexrib",15,0xffb8c5db,false);
+  github.setGravity(Gravity.CENTER);
+  add(intro,github,-1,-2,5);
+  setContentView(intro);
+  intro.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener(){
+   public boolean onPreDraw(){
+    intro.getViewTreeObserver().removeOnPreDrawListener(this);
+    if(saved==null)splashEnd=SystemClock.elapsedRealtime()+2000;
+    handler.postDelayed(enterApp,Math.max(0,splashEnd-SystemClock.elapsedRealtime()));
+    return true;
+   }
+  });
+ }
+ public void onCreate(Bundle b){
+  super.onCreate(b);getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+  prefs=getSharedPreferences("basket_cloudflare24",0);
+  try{
+   java.security.KeyStore ks=java.security.KeyStore.getInstance("AndroidKeyStore");ks.load(null);
+   if(!ks.containsAlias("mb21")){
+    javax.crypto.KeyGenerator gen=javax.crypto.KeyGenerator.getInstance("AES","AndroidKeyStore");
+    gen.init(new android.security.keystore.KeyGenParameterSpec.Builder("mb21",3).setBlockModes("GCM").setEncryptionPaddings("NoPadding").setKeySize(256).build());local=gen.generateKey();
+   }else local=(javax.crypto.SecretKey)ks.getKey("mb21",null);
+   if(!prefs.contains("v21")){
+    SharedPreferences.Editor ed=prefs.edit().clear().putBoolean("v21",true);
+    for(String k:new String[]{"key","list","history"})if(prefs.contains(k))ed.putString(k,seal(k,prefs.getString(k,"")));
+    if(!ed.commit())throw new IOException();
+   }
+   endpoint=ServerAddress.normalize(read("endpoint",BuildConfig.ENDPOINT));
+   key=read("key","");session=read("session","");deviceId=read("id","");
+   launch(b);
+  }catch(Exception e){
+   login=true;new AlertDialog.Builder(this).setCancelable(false).setMessage("Não foi possível abrir o armazenamento seguro. Podes limpar os dados locais e voltar a entrar. A lista partilhada fica no servidor.").setPositiveButton("Limpar dados locais",(d,i)->{prefs.edit().clear().commit();try{java.security.KeyStore ks=java.security.KeyStore.getInstance("AndroidKeyStore");ks.load(null);ks.deleteEntry("mb21");}catch(Exception ignored){}finish();}).setNegativeButton("Fechar",(d,i)->finish()).show();
+  }
+ }
+ String endpoint=BuildConfig.ENDPOINT;
+ int page=0;
+ LinearLayout column;
+ boolean returnAdmin;
+ String host(){return URI.create(endpoint).getHost();}
+ void reset(){
+  prefs.edit().remove("session").remove("id").remove("key").remove("list").remove("history").remove("admin").commit();
+  key=session=deviceId="";past=false;current=new JSONArray();screen();
+ }
+ void menu(){
+  String[] entries=login?new String[]{"Administração","Ligação à base de dados","Sobre","Voz"}:new String[]{"Administração","Ligação à base de dados","Sobre","Voz","Terminar sessão"};
+  new AlertDialog.Builder(this).setTitle("MaravilhaBasket").setItems(entries,(d,i)->{
+   if(i==3){voiceOptions();return;}
+   if(i==2){about();return;}
+   if(i==0){adminLogin();return;}
+   if(i==1){settings(false);return;}
+   new AlertDialog.Builder(this).setMessage("Terminar a sessão e apagar os dados e o código de administração guardados neste telemóvel?").setPositiveButton("Sair",(x,y)->request("logout",null)).setNegativeButton("Cancelar",null).show();
+  }).show();
+ }
+ void goBack(){
+  if(busy){note("Aguarda a conclusão da operação.");return;}
+  if(page==2&&returnAdmin)adminLogin();else screen();
+ }
+ @Override public void onBackPressed(){if(page!=0)goBack();else super.onBackPressed();}
+ void panel(int which,String heading){
+  page=which;
+  FrameLayout frame=new FrameLayout(this);frame.setFitsSystemWindows(true);frame.setBackgroundColor(navy);
+  LinearLayout root=box(true);root.setBackgroundColor(paper);frame.addView(root);
+  LinearLayout top=box(false);top.setBackgroundColor(navy);pad(top,10,0);add(root,top,-1,60,0);
+  Button back=btn("‹",navy,v->goBack());back.setContentDescription("Voltar");back.setTextSize(32);back.setTextColor(jade);add(top,back,48,50,0);
+  add(top,label("MaravilhaBasket",20,white,true),0,-2,0);
+  ScrollView scroll=new ScrollView(this);add(root,scroll,-1,0,0);
+  column=box(true);pad(column,16,16);scroll.addView(column);
+  add(column,label(heading,26,ink,true),-1,-2,0);
+  add(column,label(host(),14,gray,false),-1,-2,3);
+  setContentView(frame);
+ }
+ LinearLayout card(String heading,String body){
+  LinearLayout c=box(true);bg(c,white);pad(c,14,14);add(column,c,-1,-2,14);
+  add(c,label(heading,18,ink,true),-1,-2,0);
+  if(!body.isEmpty())add(c,label(body,14,gray,false),-1,-2,6);
+  return c;
+ }
+ void action(LinearLayout c,String text,boolean danger,View.OnClickListener click){
+  Button b=btn(text,danger?0xffffeeee:0xffe6f8f2,v->{if(!busy)click.onClick(v);else note("Aguarda um momento.");});
+  b.setTextColor(danger?0xff9f2434:0xff095842);b.setMinimumHeight(dp(48));pad(b,8,10);add(c,b,-1,-2,9);
+ }
+ private static final int CONFIRM_ADMIN=54;
+ private boolean confirmingAdmin;
+ boolean secureLock(){return getSystemService(KeyguardManager.class).isDeviceSecure();}
+ void adminLogin(){
+  if(busy){note("A sincronizar. Tenta novamente.");return;}
+  if(prefs.contains("admin")&&secureLock()){
+   try{
+    Intent prompt=getSystemService(KeyguardManager.class).createConfirmDeviceCredentialIntent("Administração","Confirma a tua identidade para usar o código guardado.");
+    if(prompt!=null){confirmingAdmin=true;startActivityForResult(prompt,CONFIRM_ADMIN);return;}
+   }catch(ActivityNotFoundException e){confirmingAdmin=false;}
+   adminForm("Confirmação indisponível. Introduz o código.");return;
+  }
+  if(!secureLock())prefs.edit().remove("admin").apply();
+  adminForm("");
+ }
+ void adminForm(String message){
+  panel(1,"Administração");
+  LinearLayout c=card("Acesso privado",secureLock()?"O código fica encriptado. Para voltar a usá-lo, confirma a tua identidade no telemóvel.":"Sem bloqueio de ecrã seguro, o código não fica guardado.");
+  if(!message.isEmpty())add(c,label(message,14,0xffa42c37,true),-1,-2,8);
+  EditText e=input("Código de administração");e.setSingleLine();e.setInputType(129);e.setImportantForAutofill(2);e.setSaveEnabled(false);add(c,e,-1,54,12);
+  add(c,btn(secureLock()?"Entrar e guardar":"Entrar",jade,v->{
+   if(busy)return;
+   String a=e.getText().toString().trim().toLowerCase(Locale.ROOT);
+   if(!a.matches("[0-9a-f]{48}")){e.setError("Confirma os 48 caracteres do código.");return;}
+   e.setText("");manage(a,"devices",null,null);
+  }),-1,52,10);
+  if(prefs.contains("admin"))action(c,"Esquecer código de administração",true,v->forget());
+  action(c,"Configurar outra ligação",false,v->settings(false));
+ }
+ void rotate(String admin,String target,String heading){
+  new AlertDialog.Builder(this).setTitle(heading).setMessage("Será criado um novo código da família. O anterior deixa de funcionar. As restantes sessões autorizadas continuam ativas.").setNegativeButton("Cancelar",null).setPositiveButton("Confirmar",(x,y)->manage(admin,"rotate",target,null)).show();
+ }
+ void forget(){
+  prefs.edit().remove("admin").commit();transferAdmin=null;
+  adminForm("Código removido deste dispositivo.");
+ }
+ void dashboard(String admin,JSONArray result){
+  panel(1,"Administração");
+  LinearLayout account=card("Acesso neste dispositivo",prefs.contains("admin")?"Código guardado · Confirmação obrigatória":"Código não guardado.");
+  if(prefs.contains("admin"))action(account,"Esquecer código de administração",true,v->forget());
+  LinearLayout connection=card("Base de dados","A lista e o histórico são sincronizados pelo servidor indicado acima.");
+  action(connection,"Configurar ligação",false,v->settings(true));
+  LinearLayout files=card("Dados e cópias de segurança","Guarda uma cópia privada ou recupera artigos em falta.");
+  action(files,"Exportar ou importar dados",false,v->filesMenu(admin));
+  action(files,"Recuperar uma cópia",false,v->manage(admin,"backups",null,null));
+  LinearLayout family=card("Segurança da família","Renovar o código não altera o código de administração.");
+  action(family,"Renovar código da família",false,v->rotate(admin,"","Renovar código?"));
+  action(family,"Revogar todas as sessões",true,v->rotate(admin,"all","Revogar todas as sessões?"));
+  LinearLayout devices=card("Dispositivos · "+result.length(),result.length()==0?"Sem sessões ativas.":"Data de registo de cada sessão");
+  for(int j=0;j<result.length();j++){
+   JSONObject x=result.optJSONObject(j);if(x==null)continue;String id=x.optString("id");if(id.length()<6)continue;
+   String name=x.optString("label")+" · "+id.substring(0,6)+(deviceId.equals(id)?" (este)":"");
+   add(devices,label(name,16,ink,true),-1,-2,16);
+   add(devices,label(android.text.format.DateFormat.format("dd/MM/yyyy HH:mm",x.optLong("stamp")).toString(),13,gray,false),-1,-2,2);
+   action(devices,"Revogar acesso",true,v->rotate(admin,id,"Revogar "+name+"?"));
+  }
+ }
+ void settings(boolean fromAdmin){
+  if(busy){note("A sincronizar. Tenta novamente.");return;}
+  returnAdmin=fromAdmin;panel(2,"Ligação à base de dados");
+  LinearLayout c=card("Servidor da família","Indica o endereço HTTPS do Worker da MaravilhaBasket ligado à tua D1. Usa apenas servidores de confiança.");
+  EditText url=input("https://exemplo.workers.dev");url.setInputType(17);url.setText(endpoint);url.setSingleLine();url.setImportantForAutofill(2);add(c,url,-1,58,12);
+  TextView info=label("O teste não envia códigos nem dados da família.",14,gray,false);add(c,info,-1,-2,12);
+  Button apply=btn("Guardar ligação",navy,v->{});
+  apply.setEnabled(false);apply.setAlpha(.45f);
+  url.addTextChangedListener(new android.text.TextWatcher(){
+   public void onTextChanged(CharSequence t,int a,int b,int n){apply.setEnabled(false);apply.setAlpha(.45f);info.setText("Testa o endereço antes de guardar.");}
+   public void beforeTextChanged(CharSequence t,int a,int b,int n){}
+   public void afterTextChanged(android.text.Editable t){}
+  });
+  action(c,"Usar endereço predefinido",false,v->url.setText(BuildConfig.ENDPOINT));
+  add(c,btn("Testar ligação",jade,v->{
+   if(busy)return;
+   String candidate;
+   try{candidate=ServerAddress.normalize(url.getText().toString());}catch(Exception e){url.setError("Usa o domínio HTTPS do Worker, sem parâmetros nem palavra-passe.");return;}
+   url.setText(candidate);url.setEnabled(false);busy=true;info.setText("A testar…");
+   new Thread(()->{
+    String message=null;
+    try{
+     HttpURLConnection h=(HttpURLConnection)new URL(new URL(candidate),"/").openConnection();
+     h.setInstanceFollowRedirects(false);h.setConnectTimeout(7000);h.setReadTimeout(7000);h.setUseCaches(false);
+     try{
+      if(h.getResponseCode()!=200)throw new IOException();
+      try(InputStream in=h.getInputStream()){
+       byte[] buf=new byte[160];int n=0,k;
+       while(n<buf.length&&(k=in.read(buf,n,buf.length-n))>0)n+=k;
+       String s=new String(buf,0,n,"UTF-8").trim();
+       if(s.matches("MaravilhaBasket [0-9]+[.][0-9]+[ ]*[|][ ]*D1 OK"))message=s;
+      }
+     }finally{h.disconnect();}
+    }catch(Exception ignored){}
+    String response=message;
+    runOnUiThread(()->{
+     if(isDestroyed())return;busy=false;url.setEnabled(true);
+     if(response==null){info.setText("Não foi possível confirmar a ligação à D1. Verifica o endereço e o Worker.");return;}
+     info.setText(response+(candidate.equals(endpoint)?" · Ligação atual":" · Ligação disponível"));
+     if(candidate.equals(endpoint))return;
+     apply.setEnabled(true);apply.setAlpha(1);
+     apply.setOnClickListener(x->{
+      if(busy)return;
+      new AlertDialog.Builder(this).setTitle("Mudar de servidor?").setMessage(candidate+"\n\nEsta ação limpa a sessão, o código de administração e a cópia local deste telemóvel. Os dados no servidor anterior ficam intactos. Terás de entrar com os códigos da nova família.").setNegativeButton("Cancelar",null).setPositiveButton("Mudar",(d,i)->switchServer(candidate)).show();
+     });
+    });
+   }).start();
+  }),-1,50,12);
+  add(c,apply,-1,50,9);
+  card("Como funciona","Cada Worker escolhe a base D1 através da ligação DB. Alterar o servidor neste telemóvel não transfere compras nem modifica os outros dispositivos.");
+ }
+ void switchServer(String candidate){
+  if(busy||candidate.equals(endpoint))return;
+  try{
+   String encrypted=seal("endpoint",candidate);
+   if(!prefs.edit().clear().putBoolean("v21",true).putString("endpoint",encrypted).commit())throw new IOException();
+   endpoint=candidate;transferAdmin=null;session=deviceId=key="";past=false;current=new JSONArray();screen();
+  }catch(Exception e){note("Não foi possível guardar a ligação. Fecha e volta a abrir a aplicação.");finish();}
+ }
+ void manage(String admin,String op,String remove,String file){
+  if(busy){note("A sincronizar. Tenta novamente.");return;}
+  busy=true;String next=random(12);
+  new Thread(()->{
+   try{
+    JSONObject data=new JSONObject().put("op",op).put("remove",remove).put("file",file).put("next",next);
+    JSONArray result=call(data,"","",admin);
+    runOnUiThread(()->{
+     if(isDestroyed())return;busy=false;
+     if(op.equals("devices")){
+      try{if(secureLock()&&!admin.equals(read("admin","")))prefs.edit().putString("admin",seal("admin",admin)).commit();}
+      catch(Exception error){note("Não foi possível guardar o código.");}
+      dashboard(admin,result);
+     }else if(op.equals("rotate")){
+      if(remove.equals("all")||(!remove.isEmpty()&&remove.equals(deviceId))){prefs.edit().remove("session").remove("id").remove("list").remove("history").remove("key").apply();session=deviceId=key="";past=false;current=new JSONArray();login=true;}
+      TextView v=label(next,17,ink,true);v.setTextIsSelectable(true);pad(v,18,16);
+      new AlertDialog.Builder(this).setCancelable(false).setTitle("Novo código da família").setMessage("Guarda o código antes de fechar. Mantém o dedo sobre o texto para o copiar.").setView(v).setPositiveButton("Já guardei",(d,i)->adminLogin()).show();
+     }else if(op.equals("backups")){
+      if(result.length()==0){note("Ainda não há cópias disponíveis.");return;}
+      String[] dates=new String[result.length()];
+      for(int j=0;j<dates.length;j++){JSONObject x=result.optJSONObject(j);dates[j]=android.text.format.DateFormat.format("dd/MM/yyyy HH:mm",x.optLong("stamp"))+(x.optString("key").contains("trip")?" · Antes da compra":" · Diária");}
+      new AlertDialog.Builder(this).setTitle("Recuperar uma cópia").setItems(dates,(d,i)->new AlertDialog.Builder(this).setTitle(dates[i]).setMessage("Repor artigos e compras em falta sem substituir os atuais? Podem reaparecer artigos já comprados.").setPositiveButton("Repor",(x,y)->manage(admin,"recover",null,result.optJSONObject(i).optString("key"))).setNegativeButton("Cancelar",null).show()).show();
+     }else {note("Cópia recuperada.");if(!login)screen();}
+    });
+   }catch(Exception e){runOnUiThread(()->{
+    if(isDestroyed())return;busy=false;
+    if("HTTP403".equals(e.getMessage())){prefs.edit().remove("admin").apply();adminForm("Código inválido. Confirma o código deste servidor.");return;}
+    String error="HTTP429".equals(e.getMessage())?"Demasiadas tentativas. Aguarda 10 minutos.":"Não foi possível confirmar a operação. Verifica a ligação.";
+    if(op.equals("devices")){
+     panel(1,"Administração");LinearLayout c=card("Acesso indisponível",error);
+     action(c,"Tentar novamente",false,v->adminLogin());
+     action(c,"Configurar ligação",false,v->settings(false));
+     if(prefs.contains("admin"))action(c,"Esquecer código de administração",true,v->forget());
+    }else note(error);
+   });}
+  }).start();
+ }
+ public void onResume(){super.onResume();handler.postDelayed(timer,5000);}
+ public void onPause(){stopVoice();handler.removeCallbacks(timer);super.onPause();}
+ void screen(){
+ page=0;returnAdmin=false;
+ login=key.isEmpty()&&session.isEmpty();last="";
+ FrameLayout frame=new FrameLayout(this);frame.setBackgroundColor(navy);frame.setFitsSystemWindows(true);
+ LinearLayout root=box(true);root.setBackgroundColor(paper);frame.addView(root);setContentView(frame);
+ LinearLayout bar=box(false);bar.setBackgroundColor(navy);pad(bar,16,0);add(root,bar,-1,62,0);
+ ImageView icon=new ImageView(this);icon.setImageResource(getResources().getIdentifier("icon","drawable",getPackageName()));add(bar,icon,38,38,0);
+ add(bar,label(" MaravilhaBasket",20,white,true),0,-2,0);
+ Button info=btn("☰",navy,v->menu());info.setTextColor(jade);info.setTextSize(22);info.setContentDescription("Menu, administração e ligação");add(bar,info,48,48,0);
+ content=box(true);pad(content,16,10);add(root,content,-1,0,0);
+ status=label("A sincronizar…",13,gray,false);
+ if(login){
+ add(content,label("Lista da família",26,ink,true),-1,-2,12);
+ add(content,label(host(),13,gray,false),-1,-2,4);
+ status.setText("Introduz o código uma vez. A sessão fica protegida neste telemóvel.");add(content,status,-1,-2,12);
+ field=input("Código da família");field.setSingleLine();field.setInputType(129);field.setImportantForAutofill(2);add(content,field,-1,56,18);
+ add(content,btn("Entrar",jade,v->{if(busy)return;String inputCode=field.getText().toString().trim().toLowerCase(Locale.ROOT);if(!inputCode.matches("[a-f0-9]{24}")){field.setError("Confirma os 24 caracteres do código.");return;}key=inputCode;request("list",null);}),-1,52,10);
+ action(content,"Configurar ligação",false,v->settings(false));
+ return;}
+ LinearLayout tabs=box(false);add(content,tabs,-1,46,0);
+ tab=btn("Lista atual",past?white:navy,v->switchTab(false));history=btn("Histórico",past?navy:white,v->switchTab(true));
+ add(tabs,tab,0,-1,0);add(tabs,new View(this),7,1,0);add(tabs,history,0,-1,0);
+ title=label(past?"Últimas compras":"Próxima compra",23,ink,true);add(content,title,-1,-2,12);add(content,status,-1,-2,3);
+ if(!past){
+ LinearLayout row=box(false);add(content,row,-1,52,12);
+ field=input("Artigo e quantidade");field.setSingleLine();field.setImeOptions(6);field.setOnEditorActionListener((v,a,e)->{if(a!=6)return false;submit();return true;});
+ add(row,field,0,-1,0);add(row,new View(this),6,1,0);Button voice=btn("Voz",white,v->speak());voice.setContentDescription("Ditar artigos");add(row,voice,54,-1,0);
+ add(row,new View(this),6,1,0);Button plus=btn("+",jade,v->submit());plus.setTextSize(24);plus.setContentDescription("Adicionar");add(row,plus,48,-1,0);
+ }
+ ScrollView scroll=new ScrollView(this);list=box(true);scroll.addView(list);add(content,scroll,-1,0,6);
+ if(!past){finishBtn=btn("Concluir compra",navy,v->choose(current,true));add(content,finishBtn,-1,50,8);}
+ try{display(new JSONArray(read(past?"history":"list","[]")));}catch(Exception ignored){}
+ request(past?"history":"list",null);
+ }
+ void switchTab(boolean next){if(busy){note("Aguarda a sincronização.");return;}if(past!=next){past=next;screen();}else request(past?"history":"list",null);}
+ void about(){
+ AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle("MaravilhaBasket 2.9").setMessage("Desenvolvido por Rui Ribeiro\nGitHub · @ruialexrib").setPositiveButton("Fechar",null).setNeutralButton("GitHub",(d,i)->{try{startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://github.com/ruialexrib")));}catch(Exception e){note("github.com/ruialexrib");}});
+ b.show();}
+ void showTrip(String date,JSONArray entries,int purchased){
+  ScrollView scroll=new ScrollView(this);
+  LinearLayout body=box(true);pad(body,20,12);scroll.addView(body);
+  int missing=entries.length()-purchased;
+  if(entries.length()==0)add(body,label("Compra sem artigos.",16,gray,false),-1,-2,4);
+  for(int state=0;state<=1;state++){
+   int count=state==0?missing:purchased;
+   if(count==0)continue;
+   String heading=state==0?"Em falta":"Comprados";
+   add(body,label(heading+" · "+count,16,state==0?ink:0xff095842,true),-1,-2,12);
+   for(int index=0;index<entries.length();index++){
+    JSONObject item=entries.optJSONObject(index);
+    if(item==null||item.optInt("done")!=state)continue;
+    TextView product=label(item.optString("name"),16,ink,false);
+    pad(product,0,9);add(body,product,-1,-2,0);View divider=new View(this);divider.setBackgroundColor(line);add(body,divider,-1,1,0);
+   }
+  }
+  AlertDialog dialog=new AlertDialog.Builder(this).setTitle(date).setView(scroll).setPositiveButton("Fechar",null).create();
+  if(missing>0)action(body,"Passar artigos em falta",false,v->{dialog.dismiss();choose(entries,false);});
+  dialog.show();
+ }
+ void display(JSONArray data)throws Exception{
+ if(last.equals(data.toString()))return;
+ list.removeAllViews();
+ if(past){
+ if(data.length()==0)add(list,label("As compras concluídas vão aparecer aqui.",16,gray,false),-1,-2,20);
+ for(int i=0;i<data.length();i++){
+ JSONObject o=data.getJSONObject(i);JSONArray entries=new JSONArray(o.getString("contents"));int n=0;
+ for(int k=0;k<entries.length();k++)n+=entries.getJSONObject(k).getInt("done");
+ String date=new java.text.SimpleDateFormat("dd MMM yyyy · HH:mm",new Locale("pt","PT")).format(new Date(o.getLong("stamp")));
+ LinearLayout card=box(false);bg(card,white);pad(card,12,10);add(list,card,-1,-2,8);
+ LinearLayout summary=box(true);add(card,summary,0,-2,0);
+ add(summary,label(date,16,ink,true),-1,-2,0);
+ final int boughtCount=n;
+ String summaryText=n+" de "+entries.length()+" comprados";
+ add(summary,label(summaryText,14,gray,false),-1,-2,3);
+ Button details=btn("Detalhes",0xffe6f8f2,v->showTrip(date,entries,boughtCount));
+ details.setTextColor(0xff095842);details.setContentDescription("Detalhes da compra de "+date);
+ add(card,new View(this),6,1,0);add(card,details,-2,48,0);
+ }
+ }else{
+ current=data;int n=0;
+ for(int i=0;i<data.length();i++)n+=data.getJSONObject(i).getInt("done");
+ int left=data.length()-n;finishBtn.setVisibility(data.length()==0?8:0);
+ title.setText(data.length()==0?"Próxima compra":left==0?"Tudo comprado":left==1?"Falta 1 artigo":"Faltam "+left+" artigos");
+ if(data.length()==0)add(list,label("Adiciona um artigo ou toca em Voz para ditar vários.",16,gray,false),-1,-2,22);
+ for(int i=0;i<data.length();i++){
+ JSONObject o=data.getJSONObject(i);boolean bought=o.getInt("done")==1;String id=o.getString("id");
+ if(i==left)add(list,label("Comprados · "+n,16,gray,true),-1,-2,15);
+ CheckBox cb=new CheckBox(this);cb.setButtonTintList(android.content.res.ColorStateList.valueOf(bought?0xff13805f:gray));cb.setText(o.getString("name"));cb.setTextSize(17);cb.setTextColor(bought?gray:ink);cb.setChecked(bought);cb.setMinHeight(dp(56));bg(cb,white);pad(cb,10,9);if(bought)cb.setPaintFlags(cb.getPaintFlags()|16);
+ cb.setOnClickListener(v->{cb.setChecked(bought);Map<String,Object> args=new HashMap<>();args.put("id",id);args.put("done",!bought);request("check",args);});LinearLayout itemRow=box(false);bg(itemRow,white);bg(cb,0);
+ add(itemRow,cb,0,-2,0);
+ String itemName=o.getString("name");
+ Button remove=btn("Retirar",0,v->{
+  new AlertDialog.Builder(this).setTitle("Retirar «"+itemName+"»?").setMessage("O artigo vai sair da lista atual de toda a família. O histórico mantém-se.").setNegativeButton("Cancelar",null).setPositiveButton("Retirar",(dialog,which)->{
+   Map<String,Object> args=new HashMap<>();
+   args.put("id",id);args.put("name",itemName);args.put("done",bought);args.put("confirm",true);
+   request("removeItem",args);
+  }).show();
+ });
+ remove.setTextColor(0xffa42c37);remove.setContentDescription("Retirar "+itemName+" da lista atual");
+ add(itemRow,remove,-2,52,0);add(list,itemRow,-1,-2,8);
+ }}
+ last=data.toString();
+ }
+ void choose(JSONArray a,boolean closing){
+ ArrayList<String> labels=new ArrayList<>(),ids=new ArrayList<>();
+ for(int i=0;i<a.length();i++){JSONObject x=a.optJSONObject(i);if(x.optInt("done")==0){
+ String name=x.optString("name");boolean exists=false;
+ if(!closing)for(int j=0;j<current.length();j++)if(name.equalsIgnoreCase(current.optJSONObject(j).optString("name")))exists=true;
+ if(!exists){labels.add(name);ids.add(x.optString("id"));}
+ }}
+ if(!closing&&labels.isEmpty()){note("Os artigos já estão na lista atual.");return;}
+ boolean[] selected=new boolean[labels.size()];Arrays.fill(selected,true);
+ AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle(closing?"Concluir compra":"Adicionar à lista atual");
+ if(labels.isEmpty())b.setMessage("Guardar esta compra no histórico e começar uma lista vazia?");
+ else b.setTitle(closing?"O que passa para a próxima compra?":"Artigos em falta").setMultiChoiceItems(labels.toArray(new String[0]),selected,(d,i,on)->selected[i]=on);
+ b.setNegativeButton("Cancelar",null).setPositiveButton(closing?"Concluir":"Adicionar",(d,i)->{
+ JSONArray picked=new JSONArray();for(int j=0;j<selected.length;j++)if(selected[j])picked.put(closing?ids.get(j):labels.get(j));
+ Map<String,Object> args=new HashMap<>();
+ if(closing){args.put("items",a);args.put("carry",picked);new AlertDialog.Builder(this).setTitle("Guardar no histórico?").setMessage("Artigos que passam para a próxima lista: "+picked.length()+". A alteração será visível para toda a família.").setPositiveButton("Guardar",(x,y)->request("finish",args)).setNegativeButton("Cancelar",null).show();}
+ else if(picked.length()>0)many(picked);
+ }).show();}
+ void submit(){String name=field.getText().toString().trim();if(name.isEmpty()||name.length()>120){field.setError("Indica um artigo com até 120 caracteres.");return;}request("add",Collections.singletonMap("name",name));}
+ android.speech.SpeechRecognizer recognizer;
+ AlertDialog listening;
+ void stopVoice(){if(recognizer!=null){android.speech.SpeechRecognizer old=recognizer;recognizer=null;old.destroy();}if(listening!=null){listening.dismiss();listening=null;}}
+ protected void onDestroy(){handler.removeCallbacks(enterApp);stopVoice();super.onDestroy();}
+ public void onRequestPermissionsResult(int n,String[] p,int[] g){super.onRequestPermissionsResult(n,p,g);if(n==7&&!login){if(g.length>0&&g[0]==0)speak();else note("Sem acesso ao microfone. Podes escrever os artigos.");}}
+ SharedPreferences voicePrefs(){return getSharedPreferences("voice_settings",MODE_PRIVATE);}
+ boolean preferService(){return voicePrefs().getBoolean("useSystem",false);}
+ void chooseVoice(boolean system){voicePrefs().edit().putBoolean("useSystem",system).apply();}
+ void voiceOptions(){
+  String mode=preferService()?"Serviço do telemóvel":"Tentar primeiro o ditado local";
+  new AlertDialog.Builder(this).setTitle("Reconhecimento de voz").setMessage("Opção atual: "+mode+".\n\nO serviço do telemóvel pode enviar o áudio ao fornecedor para reconhecimento. O ditado local é processado no dispositivo.")
+   .setPositiveButton("Usar sempre o serviço",(d,i)->{chooseVoice(true);note("Serviço do telemóvel selecionado.");})
+   .setNegativeButton("Preferir local",(d,i)->{chooseVoice(false);note("O ditado local terá prioridade.");})
+   .setNeutralButton("Cancelar",null).show();
+ }
+ void fallback(String reason){
+  if(isDestroyed()||isFinishing()||login||page!=0)return;
+  new AlertDialog.Builder(this).setTitle("Reconhecimento de voz").setMessage(reason+"\n\nO serviço do telemóvel pode enviar o áudio ao fornecedor. Se escolheres «Usar sempre», podes alterar a opção no menu Voz.")
+   .setPositiveButton("Usar sempre",(d,i)->externalVoice(true))
+   .setNegativeButton("Só desta vez",(d,i)->externalVoice(false))
+   .setNeutralButton("Cancelar",null).show();
+ }
+ void speechError(int code){
+  switch(code){
+   case 6:case 7:note("Não percebi. Tenta novamente.");break;
+   case 3:note("Não foi possível captar áudio. Verifica o microfone.");break;
+   case 8:note("O serviço de voz está ocupado. Tenta novamente.");break;
+   case 9:note("Verifica a permissão do microfone nas definições do Android.");break;
+   case 12:fallback("O ditado local não suporta português de Portugal neste dispositivo.");break;
+   case 13:fallback("O português de Portugal não está disponível localmente. Pode faltar a instalação do idioma.");break;
+   default:fallback("O ditado local falhou (erro "+code+").");
+  }
+ }
+ void speak(){
+  if(preferService()){externalVoice(false);return;}
+  if(Build.VERSION.SDK_INT<31||!android.speech.SpeechRecognizer.isOnDeviceRecognitionAvailable(this)){fallback("Este telemóvel não disponibiliza o ditado local à aplicação.");return;}
+  if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=0){requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},7);return;}
+  try{
+   stopVoice();
+   recognizer=android.speech.SpeechRecognizer.createOnDeviceSpeechRecognizer(this);
+   final android.speech.SpeechRecognizer active=recognizer;
+   recognizer.setRecognitionListener(new android.speech.RecognitionListener(){
+    public void onReadyForSpeech(Bundle b){}
+    public void onBeginningOfSpeech(){}
+    public void onRmsChanged(float f){}
+    public void onBufferReceived(byte[] b){}
+    public void onEndOfSpeech(){}
+    public void onPartialResults(Bundle b){}
+    public void onEvent(int i,Bundle b){}
+    public void onError(int i){if(recognizer!=active)return;stopVoice();speechError(i);}
+    public void onResults(Bundle b){if(recognizer!=active)return;stopVoice();if(!login)review(b.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION));}
+   });
+   listening=new AlertDialog.Builder(this).setTitle("Ditado no telemóvel").setMessage("Diz os artigos separados pela palavra «vírgula».").setNegativeButton("Cancelar",(d,i)->stopVoice()).setOnCancelListener(d->stopVoice()).show();
+   recognizer.startListening(new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE,"pt-PT").putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM));
+  }catch(Exception e){stopVoice();fallback("Não foi possível iniciar o ditado local.");}
+ }
+ void externalVoice(boolean remember){
+
+ Intent intent=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+ intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+ intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE,"pt-PT");intent.putExtra(RecognizerIntent.EXTRA_PROMPT,"Diz, por exemplo, leite vírgula pão vírgula seis ovos");
+ try{startActivityForResult(intent,12);if(remember)chooseVoice(true);}catch(Exception e){chooseVoice(false);note("Serviço de voz indisponível. Verifica as definições do Android.");}}
+ private String transferAdmin;
+ private static final int EXPORT_JSON=51,EXPORT_XLSX=52,IMPORT_JSON=53;
+ void chooseFile(String admin,int action){
+  if(busy){note("A sincronizar. Tenta novamente.");return;}
+  boolean importing=action==IMPORT_JSON,excel=action==EXPORT_XLSX;
+  Intent picker=new Intent(importing?Intent.ACTION_OPEN_DOCUMENT:Intent.ACTION_CREATE_DOCUMENT);
+  picker.addCategory(Intent.CATEGORY_OPENABLE);
+  picker.setType(importing?"*/*":excel?"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":"application/json");
+  if(!importing){
+   String stamp=new java.text.SimpleDateFormat("yyyyMMdd-HHmmss",Locale.ROOT).format(new Date());
+   picker.putExtra(Intent.EXTRA_TITLE,"MaravilhaBasket-"+stamp+(excel?".xlsx":".json"));
+  }
+  transferAdmin=admin;busy=true;
+  try{startActivityForResult(picker,action);}catch(Exception e){busy=false;transferAdmin=null;note("Não foi possível abrir o seletor de ficheiros.");}
+ }
+ void filesMenu(String admin){
+  new AlertDialog.Builder(this).setTitle("Dados da família").setItems(new String[]{"Exportar Excel (.xlsx)","Exportar cópia JSON","Importar cópia JSON"},(d,i)->{
+   int action=i==0?EXPORT_XLSX:i==1?EXPORT_JSON:IMPORT_JSON;
+   if(action==IMPORT_JSON){chooseFile(admin,action);return;}
+   new AlertDialog.Builder(this).setTitle("Exportar a lista e o histórico completo?").setMessage("O ficheiro não é encriptado. Escolhe uma pasta privada. Os códigos e as sessões ficam de fora.").setNegativeButton("Cancelar",null).setPositiveButton("Escolher destino",(x,y)->chooseFile(admin,action)).show();
+  }).show();
+ }
+ void transferResult(int action,int result,Intent intent){
+  String admin=transferAdmin;transferAdmin=null;
+  if(admin==null){note("Volta a abrir a administração para repetir a operação.");return;}
+  if(result!=RESULT_OK||intent==null||intent.getData()==null){busy=false;return;}
+  android.net.Uri uri=intent.getData();
+  if(!"content".equals(uri.getScheme())){busy=false;note("Localização inválida.");return;}
+  note(action==IMPORT_JSON?"A verificar a cópia…":"A exportar a lista e o histórico…");
+  new Thread(()->{
+   try{
+    if(action==IMPORT_JSON){
+     ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+     try(InputStream in=getContentResolver().openInputStream(uri)){
+      if(in==null)throw new IOException();
+      byte[] buf=new byte[16384];int n;
+      while((n=in.read(buf))!=-1){if(bytes.size()+n>15000000)throw new IOException("size");bytes.write(buf,0,n);}
+     }
+     JSONObject data=new JSONObject(bytes.toString("UTF-8"));
+     if(!"MaravilhaBasket".equals(data.getString("format"))||data.getInt("version")!=1)throw new IOException("format");
+     int items=data.getJSONArray("items").length(),trips=data.getJSONArray("trips").length();
+     runOnUiThread(()->{
+      if(isDestroyed())return;busy=false;
+      new AlertDialog.Builder(this).setTitle("Importar cópia da família?").setMessage("Artigos na lista: "+items+"\nCompras no histórico: "+trips+"\n\nApenas serão acrescentados registos em falta. Os atuais são mantidos. Os outros familiares verão as alterações.").setNegativeButton("Cancelar",null).setPositiveButton("Importar",(d,i)->importData(admin,data)).show();
+     });
+    }else{
+     JSONObject data=call(new JSONObject().put("op","export"),"","",admin).getJSONObject(0);
+     try(OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
+      if(out==null)throw new IOException();
+      if(action==EXPORT_XLSX)Workbook.write(data,out);
+      else out.write(data.toString().getBytes("UTF-8"));
+     }
+     int n=data.getJSONArray("trips").length();
+     transferDone("Exportação concluída. Compras no histórico: "+n+".",false);
+    }
+   }catch(Exception e){
+    transferDone("size".equals(e.getMessage())?"O limite de importação é 15 MB.":action==IMPORT_JSON?"Não foi possível ler a cópia JSON da MaravilhaBasket.":"Exportação incompleta. Verifica a ligação e a pasta de destino.",false);
+   }
+  }).start();
+ }
+ void transferDone(String message,boolean refresh){
+  runOnUiThread(()->{if(isDestroyed())return;busy=false;note(message);if(refresh&&!login)screen();});
+ }
+ void importData(String admin,JSONObject data){
+  if(busy){note("A sincronizar. Tenta novamente.");return;}
+  busy=true;
+  new Thread(()->{
+   try{
+    JSONObject count=call(new JSONObject().put("op","import").put("data",data),"","",admin).getJSONObject(0);
+    transferDone("Novos artigos: "+count.getInt("items")+". Novas compras: "+count.getInt("trips")+".",true);
+   }catch(Exception e){transferDone("HTTP400".equals(e.getMessage())?"Ficheiro inválido. Nenhuma alteração.":"Importação por confirmar. Verifica a lista antes de repetir.",false);}
+  }).start();
+ }
+ protected void onActivityResult(int code,int result,Intent data){
+ super.onActivityResult(code,result,data);
+ if(code==CONFIRM_ADMIN){
+  boolean approved=confirmingAdmin&&result==RESULT_OK&&secureLock();
+  confirmingAdmin=false;
+  if(approved){
+   String saved="";
+   try{saved=read("admin","");}catch(Exception e){prefs.edit().remove("admin").apply();}
+   if(!saved.isEmpty()){panel(1,"Administração");card("A verificar o acesso…","");manage(saved,"devices",null,null);return;}
+  }
+  adminForm("Para entrar, introduz o código de administração.");return;
+ }
+ if(code>=EXPORT_JSON&&code<=IMPORT_JSON){transferResult(code,result,data);return;}
+ if(code!=12||result!=RESULT_OK||data==null||login)return;
+ ArrayList<String> words=data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+ review(words);}
+ void review(ArrayList<String> words){
+ if(words==null||words.isEmpty()||words.get(0)==null||words.get(0).length()>4096)return;
+ EditText edit=input("Um artigo por linha");edit.setSingleLine(false);edit.setMinLines(3);edit.setMaxLines(8);
+ edit.setText(words.get(0).replaceAll("(?iu)\\s*(?:\\bvírgula\\b|\\bvirgula\\b|\\bnova linha\\b|;|,(?!\\d))\\s*","\n").trim());
+ AlertDialog dlg=new AlertDialog.Builder(this).setTitle("Confirma os artigos").setMessage("Escreve um artigo por linha.").setView(edit).setNegativeButton("Cancelar",null).setPositiveButton("Adicionar",null).show();
+ dlg.getButton(-1).setOnClickListener(v->{JSONArray names=new JSONArray();for(String s:edit.getText().toString().split("\n"))if(!s.trim().isEmpty()){if(s.trim().length()>120){edit.setError("Máximo de 120 caracteres por artigo.");return;}names.put(s.trim());}
+ if(names.length()==0||names.length()>30){edit.setError("Indica entre 1 e 30 artigos.");return;}if(!busy){many(names);dlg.dismiss();}else note("Aguarda a sincronização.");});
+ }
+ void many(JSONArray names){if(names.length()>30){note("Seleciona até 30 artigos de cada vez.");return;}request("many",Collections.singletonMap("names",names));}
+ JSONArray call(JSONObject payload,String access,String token,String admin)throws Exception{
+  HttpURLConnection c=(HttpURLConnection)new URL(endpoint).openConnection();
+  try{
+   c.setConnectTimeout(8500);c.setReadTimeout(20000);c.setInstanceFollowRedirects(false);c.setDoOutput(true);c.setRequestMethod("POST");c.setRequestProperty("Content-Type","application/json");
+   if(!access.isEmpty())c.setRequestProperty("X-Cesto",access);
+   if(!token.isEmpty())c.setRequestProperty("X-Device",token);
+   if(!admin.isEmpty())c.setRequestProperty("X-Admin",admin);
+   try(OutputStream out=c.getOutputStream()){out.write(payload.toString().getBytes("UTF-8"));}
+   int code=c.getResponseCode();if(code!=200)throw new IOException("HTTP"+code);
+   StringBuilder s=new StringBuilder();try(BufferedReader br=new BufferedReader(new InputStreamReader(c.getInputStream(),"UTF-8"))){String line;while((line=br.readLine())!=null)s.append(line);}
+   return new JSONArray(s.toString());
+  }finally{c.disconnect();}
+ }
+ void request(String op,Map<String,?> args){
+  if(busy){note("A atualizar. Tenta novamente.");return;}busy=true;
+  boolean reading=op.equals("list")||op.equals("history"),adding=op.equals("add");
+  if(login||!reading)status.setText("A sincronizar…");
+  if(adding||login)field.setEnabled(false);
+  String access=key,existing=session;
+  new Thread(()->{
+   try{
+    String token=existing;
+    if(existing.isEmpty()){
+     token=random(32);String id=UUID.randomUUID().toString();
+     call(new JSONObject().put("op","enroll").put("id",id).put("name",Build.MODEL).put("secret",token),access,"","");
+     if(!prefs.edit().remove("key").putString("session",seal("session",token)).putString("id",seal("id",id)).commit())throw new IOException();
+     session=token;deviceId=id;key="";
+    }
+    JSONObject payload=new JSONObject().put("op",op).put("id",UUID.randomUUID().toString());
+    if(args!=null)for(String k:args.keySet())payload.put(k,args.get(k));
+    JSONArray data=call(payload,"",token,"");
+    String cache=op.equals("history")?"history":"list";
+    if(!op.equals("logout")&&!read(cache,"").equals(data.toString()))prefs.edit().putString(cache,seal(cache,data.toString())).apply();
+    runOnUiThread(()->{
+     if(isDestroyed())return;busy=false;
+     if(op.equals("logout")){reset();return;}
+     if(login){screen();return;}
+     if(adding){field.setEnabled(true);field.setText("");}
+     if(op.equals("removeItem"))note("Artigo retirado da lista.");
+     if(op.equals("finish"))note("Compra guardada no histórico.");
+     if(past&&!op.equals("history")){past=false;screen();return;}
+     try{display(data);status.setText(past?"Até 50 compras · Mais recentes primeiro":"Lista da família · Atualizada");}catch(Exception e){status.setText("Não foi possível ler a lista.");}
+    });
+   }catch(Exception e){runOnUiThread(()->{if(isDestroyed())return;busy=false;if(login||adding)field.setEnabled(true);if(login)key="";
+    if("HTTP409".equals(e.getMessage())){note("A lista mudou. Confirma os artigos na lista atualizada.");request("list",null);return;}
+    if(op.equals("removeItem")&&"HTTP400".equals(e.getMessage())){status.setText("Verifica se o servidor já tem a versão 2.5.");return;}
+    if("HTTP403".equals(e.getMessage())){if(login){status.setText("Código da família inválido.");return;}reset();status.setText("Sessão expirada ou revogada. Introduz o código atual da família.");return;}
+    if(login&&!session.isEmpty()){screen();return;}
+    if("HTTP429".equals(e.getMessage())){status.setText("Demasiadas tentativas. Aguarda 10 minutos.");return;}
+    if("HTTP503".equals(e.getMessage())){status.setText("Não foi possível guardar a cópia. Compra por concluir.");return;}
+    status.setText("Falha na sincronização. Verifica a ligação.");
+    if(!reading)note("Alteração por confirmar. Verifica a lista.");
+   });}
+  }).start();
+ }
+}

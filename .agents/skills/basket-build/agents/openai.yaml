@@ -1,0 +1,4 @@
+interface:
+  display_name: "MaravilhaBasket · Build and signing"
+  short_description: "Build with Docker and verify APK signatures"
+  default_prompt: "Use $basket-build to complete the MaravilhaBasket task and report the checks performed."

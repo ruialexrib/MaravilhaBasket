@@ -1,0 +1,4 @@
+interface:
+  display_name: "MaravilhaBasket · Export and recovery"
+  short_description: "Validate JSON backups, Excel files and migrations"
+  default_prompt: "Use $basket-dados to complete the MaravilhaBasket task and report the checks performed."

@@ -1,0 +1,33 @@
+name: Android and Worker
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  debug:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate configuration
+        run: |
+          docker compose config -q
+          ENDPOINT=https://example.org/lista KEYSTORE_FILE=/tmp/dummy.p12 PASSWORD_FILE=/tmp/dummy.txt docker compose -f compose.yaml -f compose.release.yaml config -q
+          for skill in android worker dados build; do test -s ".agents/skills/basket-$skill/SKILL.md"; done
+      - name: Test and build without production credentials
+        run: docker compose run --rm --build debug
+      - name: Verify integrity
+        working-directory: build
+        run: sha256sum -c *-debug.apk.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MaravilhaBasket-debug
+          path: |
+            build/*-debug.apk
+            build/*-debug.apk.sha256
+          if-no-files-found: error
+          retention-days: 7

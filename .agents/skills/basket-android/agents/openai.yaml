@@ -1,0 +1,4 @@
+interface:
+  display_name: "MaravilhaBasket · Android and UI"
+  short_description: "Update the Android app and test user flows"
+  default_prompt: "Use $basket-android to complete the MaravilhaBasket task and report the checks performed."

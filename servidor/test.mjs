@@ -1,0 +1,91 @@
+import {DatabaseSync} from 'node:sqlite'
+import {readFileSync} from 'node:fs'
+import assert from 'node:assert/strict'
+const db=new DatabaseSync(':memory:')
+let now=1800000000000
+Date.now=()=>now
+const DB={prepare(sql){const stmt=db.prepare(sql);return {bind(...args){this.args=args;return this},run(){if(sql.startsWith("SELECT"))return this.all();return {meta:stmt.run(...this.args||[])}},all(){return {results:stmt.all(...this.args||[])}}}},batch(q){db.exec('BEGIN');let a=q.map(x=>x.run());db.exec('COMMIT');return a}}
+const key='c'.repeat(24),admin='a'.repeat(48),token='b'.repeat(64),next='d'.repeat(24)
+import {createHash} from 'node:crypto'
+const digest=value=>createHash('sha256').update(value).digest('hex')
+const mock=readFileSync('worker/index.js','utf8')
+const api=(await import('data:text/javascript;base64,'+Buffer.from(mock).toString('base64'))).default
+const root={'X-Admin':admin},dev={'X-Device':token},fam={'X-Cesto':key}
+async function req(op,fields={},status=200,headers=fam){const r=new Request('https://example.org/lista',{method:'POST',headers,body:JSON.stringify({op,id:crypto.randomUUID(),...fields})});let a=await api.fetch(r,{DB,INITIAL_HASH:digest(key),ADMIN_HASH:digest(admin)});assert.equal(a.status,status,op+' '+a.status+' expected '+status);if(status===200)return a.json()}
+try{
+await req('history',{},403,{})
+await req('devices',{},400)
+const id=crypto.randomUUID()
+await req('enroll',{id,secret:token,name:'Test'})
+db.prepare('UPDATE mb_devices SET stamp=0 WHERE id=?').run(id)
+assert.equal((await req('devices',{},200,root))[0].id,id)
+let a=await req('many',{names:['Milk','Café','Water']},200,dev)
+let items=await req('check',{id:a[0].id,done:true})
+await req('finish',{items:a},409)
+let b=await req('finish',{items,carry:[a[1].id]})
+assert.equal(b.length,1);assert.equal(b[0].id,a[1].id)
+assert.equal(JSON.parse((await req('history'))[0].contents).length,3)
+await req('clear',{},403);await req('delete',{},403)
+assert.equal((await req('backups',{},200,root)).length,2)
+await req('recover',{file:'basket/trip0'},200,root)
+assert.equal((await req('list')).length,3)
+const before=await req('history')
+const extra=await req('many',{names:['Milk','Milk']},200,dev)
+const target={id:extra[0].id,name:'Milk',done:false,confirm:true}
+await req('removeItem',target,400,fam)
+await req('removeItem',{...target,confirm:false},400,dev)
+await req('check',{id:target.id,done:true},200,dev)
+await req('removeItem',target,409,dev)
+const left=await req('removeItem',{...target,done:true},200,dev)
+assert.equal(left.length,4)
+assert(left.some(x=>x.id===extra[1].id))
+await req('removeItem',{...target,id:extra[1].id},200,dev)
+await req('removeItem',target,409,dev)
+assert.equal((await req('list')).length,3)
+assert.deepEqual(await req('history'),before)
+await req('export',{},400,dev)
+await req('import',{},400,fam)
+for(let i=0;i<55;i++)db.prepare('INSERT INTO trips VALUES(?,?,?)').run(crypto.randomUUID(),i,JSON.stringify(a))
+const [data]=await req('export',{},200,root)
+assert.equal(data.trips.length,56)
+assert.equal(data.items.length,3)
+assert.deepEqual(Object.keys(data).sort(),['exportedAt','format','items','trips','version'])
+await req('import',{data:{...data,items:[{name:'invalid'}]}},400,root)
+db.exec('DELETE FROM trips;DELETE FROM items')
+assert.deepEqual(await req('import',{data},200,root),[{items:3,trips:56}])
+assert.deepEqual(await req('import',{data},200,root),[{items:0,trips:0}])
+assert.deepEqual((await req('export',{},200,root))[0].trips,data.trips)
+await req('rotate',{next,remove:id},200,root)
+await req('list',{},403,dev)
+await req('list',{},403)
+await req('list',{},200,{'X-Cesto':next})
+for(let i=0;i<7;i++)await req('list',{},403,{})
+await req('list',{},429,{})
+const concurrent={'CF-Connecting-IP':'192.0.2.1'}
+const attempts=await Promise.all(Array.from({length:20},async()=>{
+ const r=new Request('https://example.org/lista',{method:'POST',headers:concurrent})
+ return (await api.fetch(r,{DB,INITIAL_HASH:digest(key),ADMIN_HASH:digest(admin)})).status
+}))
+assert.equal(attempts.filter(x=>x===403).length,10)
+assert.equal(attempts.filter(x=>x===429).length,10)
+now+=600000
+await req('enroll',{id,secret:token,name:'Test'},200,{'X-Cesto':next})
+now+=90*86400000-1
+await req('list',{},200,dev)
+now++
+await req('list',{},403,dev)
+assert.deepEqual(await req('devices',{},200,root),[])
+db.exec('DELETE FROM trips')
+const large=JSON.stringify(Array.from({length:600},()=>({id:crypto.randomUUID(),name:'🍏'.repeat(55),done:1})))
+for(let i=0;i<14;i++)db.prepare('INSERT INTO trips VALUES(?,?,?)').run(crypto.randomUUID(),i,large)
+const family={'X-Cesto':next}
+await req('finish',{items:await req('list',{},200,family)},200,family)
+assert(db.prepare("SELECT count(*) n FROM mb_parts WHERE k='basket/trip2'").get().n>0)
+db.exec('DELETE FROM trips')
+await req('recover',{file:'basket/trip2'},200,root)
+assert.equal(db.prepare('SELECT count(*) n FROM trips WHERE contents=?').get(large).n,14)
+db.exec('DELETE FROM trips WHERE stamp>=2')
+await req('finish',{items:await req('list',{},200,family)},200,family)
+assert.equal(db.prepare("SELECT count(*) n FROM mb_parts WHERE k='basket/trip2'").get().n,0)
+console.log('OK')
+}catch(e){console.error(e.message);process.exit(1)}

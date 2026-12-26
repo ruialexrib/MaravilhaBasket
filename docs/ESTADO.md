@@ -1,0 +1,30 @@
+# Project status
+
+## Language and GitHub presentation
+
+Project documentation, four Codex skills and their metadata, CI, scripts, diagnostics and new Excel exports use English. Keep Android UI text and speech recognition in European Portuguese. Preserve paths, skill IDs, API names and JSON fields for compatibility. The private setup script now writes Family.txt and Administrator.txt alongside Worker.js. Existing files are unchanged.
+
+README.md includes the app overview, technology and a three-step setup guide. The SVG in docs/assets/ is based on android/res/drawable/icon.xml. Check rendering on GitHub after publication.
+
+Local validation passed for Compose configuration (debug and release with dummy paths), Docker test and debug builds, 17 address checks, SQLite Worker tests and private generator filenames in an isolated container. The debug APK signature and checksum passed. No device or Excel viewer test yet. No production changes. The initial Git import uses main for the private ruialexrib/MaravilhaBasket repository. The build directory and signing materials are excluded.
+
+## Security work on version 2.9
+
+The Worker splits large backups across rows, grants existing devices a transition period for 90-day sessions and counts concurrent failed attempts atomically. Android requires identity confirmation before reusing a saved administrator code. An already open panel remains accessible. See README.md for Worker-first rollout and rollback limits.
+
+SQLite tests cover concurrent requests, expiry and recovery above 2 MB. The debug build reports obsolete Java options and deprecated API use. Test confirmation, cancellation and devices without a secure lock on Android. Validate the upgrade against a test D1 database.
+
+## Imported baseline
+
+The original public release is 2.9, code 11, minimum API 26 and target 35. The initial infrastructure work added Docker, GitHub Actions and Codex guides. Verify the manifest, recent history and deployment independently.
+
+- Native Java without Gradle. Main handles screens and synchronisation, ServerAddress normalises endpoints, Workbook writes XLSX and the build generates BuildConfig.
+- Preserve the Denarius-inspired navy header, green accents, light cards and two-second opening credits for Rui Ribeiro. Sobre shows version, author and GitHub only.
+- Checking and removing an item are separate operations. Removal requires confirmation and removeItem support introduced in Worker 2.5. Open Detalhes to see historical items and return missing items to the list.
+- Voice preferences persist. Users can save or forget the administrator code. Switching servers requires signing in again. Offline access is read-only with no queued edits.
+- The Worker checks D1 at the root and accepts JSON via POST /lista. DB is the only storage binding. The generic version uses INITIAL_HASH and ADMIN_HASH. Keep private deployments outside this project.
+- Show 50 trips, export all trips and import by ID. Keep real data, sessions and codes out of tests.
+
+## Handover
+
+Record the affected version, changed files, checks, server impact and next action. Keep credentials, private URLs and family data out of this document. Test installation, voice input and file handling on a physical device. Wait for the owner's next request when no task remains.

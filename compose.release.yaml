@@ -1,0 +1,18 @@
+services:
+  release:
+    extends:
+      file: compose.yaml
+      service: test
+    command: ["release"]
+    environment:
+      ENDPOINT: ${ENDPOINT:?Set ENDPOINT in .env}
+    volumes:
+      - ./build:/app/build
+    secrets:
+      - keystore
+      - password
+secrets:
+  keystore:
+    file: ${KEYSTORE_FILE:?Set KEYSTORE_FILE in .env}
+  password:
+    file: ${PASSWORD_FILE:?Set PASSWORD_FILE in .env}

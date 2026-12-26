@@ -1,0 +1,21 @@
+x-base: &base
+  platform: linux/amd64
+  build: .
+  network_mode: none
+  cap_drop: [ALL]
+  cap_add: [DAC_OVERRIDE]
+  security_opt: ["no-new-privileges:true"]
+  environment:
+    ENDPOINT: ${DEBUG_ENDPOINT:-https://exemplo.invalid/lista}
+services:
+  debug:
+    <<: *base
+    command: ["debug"]
+    volumes:
+      - ./build:/app/build
+      - debug-key:/debug
+  test:
+    <<: *base
+    command: ["test"]
+volumes:
+  debug-key:

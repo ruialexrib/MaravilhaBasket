@@ -1,0 +1,4 @@
+interface:
+  display_name: "MaravilhaBasket · Cloudflare and D1"
+  short_description: "Update the API and validate D1 storage"
+  default_prompt: "Use $basket-worker to complete the MaravilhaBasket task and report the checks performed."
