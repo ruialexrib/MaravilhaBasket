@@ -22,7 +22,7 @@ public class Main extends Activity {
  boolean past,busy,login;
  JSONArray current=new JSONArray();
  Handler handler=new Handler(Looper.getMainLooper());
- Runnable timer=new Runnable(){public void run(){if(page==0&&!login&&!busy&&!past)request("list",null);handler.postDelayed(this,5000);}};
+ Runnable timer=new Runnable(){public void run(){if(page==0&&!login&&!busy&&!past&&!dragging)request("list",null);handler.postDelayed(this,5000);}};
  int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
  void bg(View v,int c){GradientDrawable g=new GradientDrawable();g.setColor(c);g.setCornerRadius(dp(11));if(c==white)g.setStroke(dp(1),line);v.setBackground(g);}
  void pad(View v,int x,int y){v.setPadding(dp(x),dp(y),dp(x),dp(y));}
@@ -156,7 +156,15 @@ public class Main extends Activity {
  LinearLayout column;
  boolean returnAdmin;
  String host(){return endpoint.isEmpty()?"Sem ligação configurada":URI.create(endpoint).getHost();}
+ void clearBasketPreferences(){
+  SharedPreferences.Editor editor=prefs.edit();
+  for(String k:prefs.getAll().keySet()){
+   if(k.startsWith("order.")||k.startsWith("custom.")||k.startsWith("oldest.")||k.startsWith("group."))editor.remove(k);
+  }
+  editor.apply();
+ }
  void reset(){
+  clearBasketPreferences();
   aiEnabled=false;
   prefs.edit().remove("session").remove("id").remove("key").remove("list").remove("history").remove("admin").commit();
   key=session=deviceId="";past=false;current=new JSONArray();screen();
@@ -376,7 +384,7 @@ public class Main extends Activity {
       catch(Exception error){note("Não foi possível guardar o código.");}
       dashboard(admin,result);
      }else if(op.equals("rotate")){
-      if(remove.equals("all")||(!remove.isEmpty()&&remove.equals(deviceId))){prefs.edit().remove("session").remove("id").remove("list").remove("history").remove("key").apply();session=deviceId=key="";past=false;current=new JSONArray();login=true;}
+      if(remove.equals("all")||(!remove.isEmpty()&&remove.equals(deviceId))){clearBasketPreferences();prefs.edit().remove("session").remove("id").remove("list").remove("history").remove("key").apply();session=deviceId=key="";past=false;current=new JSONArray();login=true;}
       TextView v=label(next,17,ink,true);v.setTextIsSelectable(true);pad(v,18,16);
       new AlertDialog.Builder(this).setCancelable(false).setTitle("Novo código da família").setMessage("Guarda o código antes de fechar. Mantém o dedo sobre o texto para o copiar.").setView(v).setPositiveButton("Já guardei",(d,i)->adminLogin()).show();
      }else if(op.equals("backups")){
@@ -403,7 +411,7 @@ public class Main extends Activity {
   }).start();
  }
  public void onResume(){super.onResume();handler.postDelayed(timer,5000);updates.resume();}
- public void onPause(){updates.pause();stopVoice();handler.removeCallbacks(timer);super.onPause();}
+ public void onPause(){dragging=false;updates.pause();stopVoice();handler.removeCallbacks(timer);super.onPause();}
  int historyOffset;
  void screen(){
  screen(true);
@@ -436,20 +444,28 @@ public class Main extends Activity {
  LinearLayout tabs=box(false);add(content,tabs,-1,46,0);
  tab=btn("Lista atual",past?white:navy,v->switchTab(false));history=btn("Histórico",past?navy:white,v->switchTab(true));
  add(tabs,tab,0,-1,0);add(tabs,new View(this),7,1,0);add(tabs,history,0,-1,0);
- title=label(past?"Últimas compras":"Próxima compra",23,ink,true);add(content,title,-1,-2,12);add(content,status,-1,-2,3);
+ title=label(past?"Últimas compras":"Próxima compra",23,ink,true);if(past)add(content,title,-1,-2,12);
+ else{
+  LinearLayout heading=box(false);heading.setGravity(Gravity.CENTER_VERTICAL);add(content,heading,-1,-2,5);
+  add(heading,title,0,-2,0);
+  add(heading,btn("Ordenar",white,v->viewOptions("current",()->{
+   last="";try{display(current);}catch(Exception e){request("list",null);}
+  })),-2,48,0);
+ }
+ add(content,status,-1,-2,3);
  if(!past){
  LinearLayout row=box(false);add(content,row,-1,52,12);
- field=input("Artigo e quantidade");field.setSingleLine();field.setImeOptions(6);field.setOnEditorActionListener((v,a,e)->{if(a!=6)return false;submit();return true;});
+ field=input(getResources().getConfiguration().screenWidthDp<400?"Artigo":"Artigo e quantidade");field.setContentDescription("Artigo e quantidade");field.setSingleLine();field.setImeOptions(6);field.setOnEditorActionListener((v,a,e)->{if(a!=6)return false;submit();return true;});
  add(row,field,0,-1,0);add(row,new View(this),6,1,0);Button voice=btn("Voz",white,v->speak());
  voice.setCompoundDrawablesWithIntrinsicBounds(0,getResources().getIdentifier("microphone","drawable",getPackageName()),0,0);
  pad(voice,2,4);voice.setContentDescription("Voz, ditar artigos");add(row,voice,54,-1,0);
+  aiButton=btn("IA",0xffe6f8f2,v->new AlertDialog.Builder(this).setTitle("Sugestões por IA").setMessage("Enviar à GroqCloud os nomes e a frequência dos artigos comprados pelo menos duas vezes nas últimas dez compras e que faltam na lista?").setNegativeButton("Cancelar",null).setPositiveButton("Obter sugestões",(d,i)->request("suggest",null)).show());
+  aiButton.setCompoundDrawablesWithIntrinsicBounds(0,getResources().getIdentifier("sparkles","drawable",getPackageName()),0,0);
+  pad(aiButton,2,4);aiButton.setContentDescription("Sugestões por IA");aiButton.setTooltipText("Sugestões por IA");
+  LinearLayout.LayoutParams aiLayout=new LinearLayout.LayoutParams(dp(48),-1);
+  aiLayout.setMarginStart(dp(6));row.addView(aiButton,aiLayout);
+  aiButton.setVisibility(aiEnabled?View.VISIBLE:View.GONE);
  add(row,new View(this),6,1,0);Button plus=btn("+",jade,v->submit());plus.setTextSize(24);plus.setContentDescription("Adicionar");add(row,plus,48,-1,0);
- }
- if(!past){
-  aiButton=btn("Sugestões por IA",0xffe6f8f2,v->new AlertDialog.Builder(this).setTitle("Sugestões por IA").setMessage("Enviar à GroqCloud os nomes e a frequência dos artigos comprados pelo menos duas vezes nas últimas dez compras e que faltam na lista?").setNegativeButton("Cancelar",null).setPositiveButton("Obter sugestões",(d,i)->request("suggest",null)).show());
-  aiButton.setCompoundDrawablesRelativeWithIntrinsicBounds(getResources().getIdentifier("sparkles","drawable",getPackageName()),0,0,0);
-  aiButton.setPaddingRelative(dp(14),0,dp(36),0);
-  add(content,aiButton,-1,48,6);aiButton.setVisibility(aiEnabled?View.VISIBLE:View.GONE);
  }
  ScrollView scroll=new RefreshScroll();list=box(true);scroll.addView(list);add(content,scroll,-1,0,6);
  if(!past){finishBtn=btn("Concluir compra",navy,v->choose(current,true));add(content,finishBtn,-1,50,8);}
@@ -502,18 +518,101 @@ public class Main extends Activity {
  AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle("MaravilhaBasket "+installedVersion()).setMessage("Desenvolvido por Rui Ribeiro\nGitHub · @ruialexrib").setPositiveButton("Fechar",null).setNeutralButton("GitHub",(d,i)->{try{startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://github.com/ruialexrib")));}catch(Exception e){note("github.com/ruialexrib");}});
  if(UpdatePolicy.APP.equals(getPackageName()))b.setNegativeButton("Verificar atualizações",(d,i)->updates.check(true));
  b.show();}
- ArrayList<JSONObject> grouped(JSONArray data){
+ void viewOptions(String basket,Runnable refresh){
+  if(busy&&!refreshing){note("Aguarda a sincronização.");return;}
+  LinearLayout options=box(true);pad(options,18,6);
+  CheckBox group=new CheckBox(this);group.setText("Agrupar por categoria");
+  group.setChecked(prefs.getBoolean("group."+basket,true));add(options,group,-1,-2,0);
+  add(options,label("Ordenação",16,ink,true),-1,-2,12);
+  RadioGroup dates=new RadioGroup(this);
+  RadioButton newest=new RadioButton(this),oldest=new RadioButton(this);
+  newest.setText("Adicionados mais recentemente");oldest.setText("Adicionados há mais tempo");
+  dates.addView(newest);dates.addView(oldest);
+  RadioButton custom=new RadioButton(this);custom.setText("Ordem personalizada");dates.addView(custom);
+  dates.check((prefs.getBoolean("custom."+basket,false)?custom:prefs.getBoolean("oldest."+basket,false)?oldest:newest).getId());
+  add(options,dates,-1,-2,4);
+  add(options,label("Mantém o dedo no nome e arrasta para mudar a ordem dentro de cada grupo.",14,gray,false),-1,-2,8);
+  ScrollView scroll=new ScrollView(this);scroll.addView(options);
+  new AlertDialog.Builder(this).setTitle("Ordenar artigos").setView(scroll)
+   .setNegativeButton("Cancelar",null).setPositiveButton("Aplicar",(d,i)->{
+    prefs.edit().putBoolean("custom."+basket,custom.isChecked()).putBoolean("group."+basket,group.isChecked()).putBoolean("oldest."+basket,oldest.isChecked()).apply();
+    refresh.run();
+   }).show();
+ }
+ final java.text.SimpleDateFormat addedFormat=new java.text.SimpleDateFormat("dd/MM/yyyy · HH:mm",new Locale("pt","PT"));
+ String addedDate(JSONObject item){
+  long stamp=item.optLong("addedAt",-1);
+  if(stamp<0)return "Sem data de adição";
+  return addedFormat.format(new Date(stamp));
+ }
+ LinearLayout datedItem(JSONObject item,TextView product){
+  LinearLayout block=box(true);add(block,product,-1,-2,0);
+  TextView date=label(addedDate(item),12,gray,false);
+  if(item.optLong("addedAt",-1)>=0)date.setContentDescription("Adicionado a "+date.getText());
+  date.setPadding(dp(product instanceof CheckBox?42:0),0,0,dp(7));
+  add(block,date,-1,-2,0);return block;
+ }
+ ArrayList<JSONObject> orderedItems(JSONArray data,boolean group,String basket){
+  boolean oldest=prefs.getBoolean("oldest."+basket,false);
+  Map<String,Integer> rank=new HashMap<>();
+  if(prefs.getBoolean("custom."+basket,false)){
+   for(String id:prefs.getString("order."+basket,"").split(","))rank.put(id,rank.size());
+  }
   ArrayList<JSONObject> sorted=new ArrayList<>();
   for(int i=0;i<data.length();i++)sorted.add(data.optJSONObject(i));
   java.text.Collator order=java.text.Collator.getInstance(new Locale("pt","PT"));
   sorted.sort((a,b)->{
    int state=Integer.compare(a.optInt("done"),b.optInt("done"));
    if(state!=0)return state;
-   String x=a.optString("category"),y=b.optString("category");
-   int other=Boolean.compare(x.equals("Outros"),y.equals("Outros"));
-   return other!=0?other:order.compare(x,y);
+   if(group){
+    String x=a.optString("category"),y=b.optString("category");
+    int other=Boolean.compare(x.equals("Outros"),y.equals("Outros"));
+    if(other!=0)return other;
+    int section=order.compare(x,y);
+    if(section!=0)return section;
+   }
+   if(!rank.isEmpty()){
+    int position=Integer.compare(rank.getOrDefault(a.optString("id"),Integer.MAX_VALUE),rank.getOrDefault(b.optString("id"),Integer.MAX_VALUE));
+    if(position!=0)return position;
+   }
+   return BasketActions.compare(a.optLong("addedAt",-1),b.optLong("addedAt",-1),oldest);
   });
   return sorted;
+ }
+ boolean dragging,refreshing;
+ void draggable(LinearLayout row,TextView handle,JSONObject item,ArrayList<JSONObject> sorted,String basket,boolean group){
+  handle.setOnLongClickListener(v->{
+   if(busy&&!refreshing){note("Aguarda a sincronização.");return true;}
+   dragging=row.startDragAndDrop(ClipData.newPlainText("",""),new View.DragShadowBuilder(row),row,0);
+   return true;
+  });
+  row.setTag(item);
+  row.setOnDragListener((target,event)->{
+   if(!(event.getLocalState() instanceof LinearLayout))return false;
+   LinearLayout source=(LinearLayout)event.getLocalState();
+   if(source.getParent()!=row.getParent()||!(source.getTag() instanceof JSONObject))return false;
+   JSONObject moving=(JSONObject)source.getTag();
+   if(moving.optInt("done")!=item.optInt("done")||group&&!moving.optString("category").equals(item.optString("category")))return false;
+   switch(event.getAction()){
+    case DragEvent.ACTION_DRAG_ENTERED:
+     if(row!=source)row.setAlpha(0.55f);
+     break;
+    case DragEvent.ACTION_DRAG_EXITED:row.setAlpha(1f);break;
+    case DragEvent.ACTION_DRAG_ENDED:row.setAlpha(1f);dragging=false;break;
+    case DragEvent.ACTION_DROP:
+     if(row==source)return true;
+     LinearLayout parent=(LinearLayout)row.getParent();
+     int index=parent.indexOfChild(row);
+     BasketActions.move(sorted,sorted.indexOf(moving),sorted.indexOf(item));
+     ArrayList<String> ids=new ArrayList<>();
+     for(JSONObject x:sorted)ids.add(x.optString("id"));
+     prefs.edit().putBoolean("custom."+basket,true).putString("order."+basket,android.text.TextUtils.join(",",ids)).apply();
+     parent.removeView(source);parent.addView(source,index);
+     dragging=false;
+     break;
+   }
+   return true;
+  });
  }
  void addCategoryButton(LinearLayout row,JSONObject item,String trip){
   if(!item.has("category"))return;
@@ -557,7 +656,10 @@ public class Main extends Activity {
   status=label("",14,gray,false);add(overview,status,-1,-2,0);
   if(missing>0)action(overview,"Passar artigos em falta",false,v->choose(entries,false));
   if(entries.length()==0)add(overview,label("Compra sem artigos.",16,gray,false),-1,-2,4);
-  ArrayList<JSONObject> sorted=grouped(entries);
+  String basket=trip.optString("id");
+  action(overview,"Ordenar artigos",false,v->viewOptions(basket,()->showTrip(trip,date,entries,purchased)));
+  boolean group=prefs.getBoolean("group."+basket,true);
+  ArrayList<JSONObject> sorted=orderedItems(entries,group,basket);
   for(int state=0;state<=1;state++){
    int count=state==0?missing:purchased;
    if(count==0)continue;
@@ -567,10 +669,11 @@ public class Main extends Activity {
    for(JSONObject item:sorted){
     if(item==null||item.optInt("done")!=state)continue;
     String category=item.optString("category");
-    if(!section.equals(category)){section=category;add(body,label(category,15,0xff095842,true),-1,-2,12);}
+    if(group&&!section.equals(category)){section=category;add(body,label(category,15,0xff095842,true),-1,-2,12);}
     LinearLayout row=box(false);row.setGravity(Gravity.CENTER_VERTICAL);add(body,row,-1,-2,4);
     TextView product=label(item.optString("name"),16,ink,false);
-    pad(product,0,9);add(row,product,0,-2,0);addCategoryButton(row,item,trip.optString("id"));View divider=new View(this);divider.setBackgroundColor(line);add(body,divider,-1,1,0);
+    draggable(row,product,item,sorted,basket,group);
+    pad(product,0,4);add(row,datedItem(item,product),0,-2,0);addCategoryButton(row,item,trip.optString("id"));View divider=new View(this);divider.setBackgroundColor(line);add(body,divider,-1,1,0);
    }
   }
   action(column,"Eliminar compra do histórico",true,v->
@@ -582,15 +685,15 @@ public class Main extends Activity {
      request("removeTrip",args);
     }).show());
  }
- final LinkedHashMap<String,Boolean> checks=new LinkedHashMap<>();
- boolean acceptsChecks;
+ final BasketActions edits=new BasketActions();
+ boolean acceptsEdits;
  int remaining;
  void remainingTitle(int left){
   title.setText(left==0?"Tudo comprado":left==1?"Falta 1 artigo":"Faltam "+left+" artigos");
  }
  void mark(CheckBox cb,String id){
   boolean done=cb.isChecked();
-  if(busy&&!acceptsChecks){cb.setChecked(!done);note("Aguarda a sincronização.");return;}
+  if(busy&&!acceptsEdits){cb.setChecked(!done);note("Aguarda a sincronização.");return;}
   cb.setButtonTintList(android.content.res.ColorStateList.valueOf(done?0xff13805f:gray));
   cb.setPaintFlags(done?cb.getPaintFlags()|16:cb.getPaintFlags()&~16);
   cb.setTextColor(done?gray:ink);
@@ -598,18 +701,17 @@ public class Main extends Activity {
   remainingTitle(remaining);
   // Keep rows stable while tapping. Repeated taps replace the queued state.
   last="";
-  checks.put(id,done);
+  edits.check(id,done);
   status.setText("A guardar marcações…");
-  if(!busy)sendCheck();
+  if(!busy)sendEdit();
  }
- void sendCheck(){
-  String id=checks.keySet().iterator().next();
-  Map<String,Object> args=new HashMap<>();
-  args.put("id",id);args.put("done",checks.remove(id));
-  request("check",args);
+ void sendEdit(){
+  BasketActions.Edit edit=edits.next();
+  request(edit.name==null?"check":"removeItem",edit.fields());
  }
  void display(JSONArray data)throws Exception{
- if(last.equals(data.toString()))return;
+ String snapshot=data.toString();
+ if(last.equals(snapshot))return;
  list.removeAllViews();
  if(past){
  if(data.length()==0)add(list,label("As compras concluídas vão aparecer aqui.",16,gray,false),-1,-2,20);
@@ -634,28 +736,34 @@ public class Main extends Activity {
  remaining=left;
  if(data.length()==0)title.setText("Próxima compra");else remainingTitle(left);
  if(data.length()==0)add(list,label("Adiciona um artigo ou toca em Voz para ditar vários.",16,gray,false),-1,-2,22);
- ArrayList<JSONObject> sorted=grouped(data);
+ boolean group=prefs.getBoolean("group.current",true);
+ ArrayList<JSONObject> sorted=orderedItems(data,group,"current");
  String section="";
  for(int i=0;i<sorted.size();i++){
  JSONObject o=sorted.get(i);boolean bought=o.getInt("done")==1;String id=o.getString("id");
  if(i==left){section="";add(list,label("Comprados · "+n,16,gray,true),-1,-2,15);}
  String category=o.optString("category");
- if(!section.equals(category)){section=category;add(list,label(category,16,0xff095842,true),-1,-2,12);}
- CheckBox cb=new CheckBox(this);cb.setButtonTintList(android.content.res.ColorStateList.valueOf(bought?0xff13805f:gray));cb.setText(o.getString("name"));cb.setTextSize(17);cb.setTextColor(bought?gray:ink);cb.setChecked(bought);cb.setMinHeight(dp(56));bg(cb,white);pad(cb,10,9);if(bought)cb.setPaintFlags(cb.getPaintFlags()|16);
+ if(group&&!section.equals(category)){section=category;add(list,label(category,16,0xff095842,true),-1,-2,12);}
+ CheckBox cb=new CheckBox(this);cb.setButtonTintList(android.content.res.ColorStateList.valueOf(bought?0xff13805f:gray));cb.setText(o.getString("name"));cb.setTextSize(17);cb.setTextColor(bought?gray:ink);cb.setChecked(bought);if(bought)cb.setPaintFlags(cb.getPaintFlags()|16);
  cb.setOnClickListener(v->mark(cb,id));LinearLayout itemRow=box(false);bg(itemRow,white);bg(cb,0);
- add(itemRow,cb,0,-2,0);addCategoryButton(itemRow,o,null);
+ itemRow.setGravity(Gravity.CENTER_VERTICAL);cb.setMinHeight(dp(48));pad(cb,10,3);
+ draggable(itemRow,cb,o,sorted,"current",group);
+ add(itemRow,datedItem(o,cb),0,-2,0);addCategoryButton(itemRow,o,null);
  String itemName=o.getString("name");
  Button remove=btn("Retirar",0,v->{
   new AlertDialog.Builder(this).setTitle("Retirar «"+itemName+"»?").setMessage("O artigo vai sair da lista atual de toda a família. O histórico mantém-se.").setNegativeButton("Cancelar",null).setPositiveButton("Retirar",(dialog,which)->{
-   Map<String,Object> args=new HashMap<>();
-   args.put("id",id);args.put("name",itemName);args.put("done",bought);args.put("confirm",true);
-   request("removeItem",args);
+   if(busy&&!acceptsEdits){note("Aguarda a sincronização.");return;}
+   last="";
+   edits.remove(id,cb.isChecked(),itemName);
+   if(itemRow.getParent()==list){itemRow.setVisibility(View.GONE);if(!cb.isChecked())remainingTitle(--remaining);}
+   status.setText("A retirar artigo…");
+   if(!busy)sendEdit();
   }).show();
  });
  remove.setTextColor(0xffa42c37);remove.setContentDescription("Retirar "+itemName+" da lista atual");
  add(itemRow,remove,-2,52,0);add(list,itemRow,-1,-2,8);
  }}
- last=data.toString();
+ last=snapshot;
  }
  void choose(JSONArray a,boolean closing){
  if(closing&&busy){note("Aguarda a sincronização antes de concluir.");return;}
@@ -874,7 +982,8 @@ public class Main extends Activity {
  void request(String op,Map<String,?> args){
   if(busy){note("A atualizar. Tenta novamente.");return;}busy=true;
   boolean reading=op.equals("list")||op.equals("history"),adding=op.equals("add");
-  acceptsChecks=op.equals("list")||op.equals("check");
+  refreshing=op.equals("list");
+  acceptsEdits=refreshing||op.equals("check")||op.equals("removeItem")||(!past&&page==0&&(adding||op.equals("many")||op.equals("pick")));
   if(login||!reading&&!op.equals("check"))status.setText("A sincronizar…");
   if(adding||login)field.setEnabled(false);
   String access=key,existing=session;
@@ -898,7 +1007,8 @@ public class Main extends Activity {
     if(!op.equals("logout")&&!read(cache,"").equals(data.toString()))prefs.edit().putString(cache,seal(cache,data.toString())).apply();
     runOnUiThread(()->{
      if(isDestroyed())return;busy=false;
-     acceptsChecks=false;
+     acceptsEdits=false;refreshing=false;
+     if(dragging&&op.equals("list"))return;
      if(op.equals("logout")){reset();return;}
      if(tripEdit){
       try{
@@ -916,24 +1026,36 @@ public class Main extends Activity {
      if(op.equals("removeTrip")){screen(false);note("Compra eliminada do histórico.");return;}
      if(login){screen();return;}
      if(op.equals("list")&&!past&&aiButton!=null)aiButton.setVisibility(aiEnabled?View.VISIBLE:View.GONE);
-     if(!checks.isEmpty()){
-      current=data;
-      sendCheck();return;
-     }
      if(adding){field.setEnabled(true);field.setText("");}
      if(op.equals("removeItem"))note("Artigo retirado da lista.");
-     if(op.equals("finish"))note("Compra guardada no histórico.");
+     if(edits.hasNext()){
+      current=data;
+      sendEdit();return;
+     }
+     if(op.equals("finish")){
+      if(data.length()==0)prefs.edit().remove("order.current").apply();
+      note("Compra guardada no histórico.");
+     }
      if(past&&!op.equals("history")){past=false;screen();return;}
      try{display(data);status.setText(past?"Até 50 compras · Mais recentes primeiro":"Lista da família · Atualizada");}catch(Exception e){status.setText("Não foi possível ler a lista.");}
     });
    }catch(Exception e){runOnUiThread(()->{if(isDestroyed())return;busy=false;if(login||adding)field.setEnabled(true);if(login)key="";
-    acceptsChecks=false;
-    if(op.equals("check")||!checks.isEmpty()){
-     checks.clear();
+    acceptsEdits=false;refreshing=false;
+    if(op.equals("removeItem")&&"HTTP409".equals(e.getMessage())){
+     note("O artigo foi alterado ou já não está na lista.");
+     if(edits.hasNext())sendEdit();else{
+      try{display(current);}catch(Exception ignored){}
+      request("list",null);
+     }
+     return;
+    }
+    if(op.equals("list")&&edits.hasNext()&&!"HTTP403".equals(e.getMessage())){sendEdit();return;}
+    if(op.equals("check")||op.equals("removeItem")||edits.hasNext()){
+     edits.clear();
      if(!"HTTP403".equals(e.getMessage())){
       try{display(current);}catch(Exception ignored){}
-      note("Não foi possível confirmar todas as marcações. Verifica a lista.");
-      status.setText("Marcações por confirmar");
+      note("Não foi possível confirmar todas as alterações. Verifica a lista.");
+      status.setText("Alterações por confirmar");
       request("list",null);return;
      }
     }
@@ -948,7 +1070,6 @@ public class Main extends Activity {
      String msg="HTTP429".equals(e.getMessage())?"Aguarda 15 segundos antes de voltar a pedir sugestões.":"Sugestões indisponíveis. Verifica a ligação e a configuração da GroqCloud.";
      status.setText(msg);note(msg);return;
     }
-    if(op.equals("removeItem")&&"HTTP400".equals(e.getMessage())){status.setText("Verifica se o servidor já tem a versão 2.5.");return;}
     if("HTTP403".equals(e.getMessage())){if(login){status.setText("Código da família inválido.");return;}reset();status.setText("Sessão expirada ou revogada. Introduz o código atual da família.");return;}
     if(login&&!session.isEmpty()){screen();return;}
     if("HTTP429".equals(e.getMessage())){status.setText("Demasiadas tentativas. Aguarda 10 minutos.");return;}

@@ -1,5 +1,15 @@
 # Project status
 
+## Android 2.16 (18) | Basket order and queued removals
+
+The compact IA button sits between Voz and the add button. Its margin disappears when AI is unavailable. Narrow screens use a shorter item hint.
+
+The current list and each historical basket have local grouping, date direction and custom order preferences. Dragging reorders rows locally and suppresses refresh redraws. Checks and confirmed removals share a serial in-memory queue. An outdated removal is rejected by the server. Network failures require checking the refreshed list and pending edits do not survive process termination.
+
+Back up D1 and keep the existing Worker before upgrading to 2.9 with the same binding and verifiers. Deploy the Worker before Android. First list access adds nullable items.addedAt in milliseconds. There is no backfill. Checks and carry-over preserve dates. JSON and Excel include addition times. Roll back Android first. For a Worker rollback keep the column and use explicit item columns for recovery because the original 2.8 positional INSERT expects three columns.
+
+Signed 2.16 installed over 2.15 on an API 33 emulator with the same signing certificate. Docker debug and SQLite tests passed, including upgrade from a populated older table, date retention, import validation, ordering and queue tests. A network-disabled API 33 emulator fixture with simulated delays exercised drag in both directions, refresh, checks and removal of a just-checked item. Live D1, real multi-device latency, historical drag and spreadsheet rendering remain unverified.
+
 ## Android 2.15 (17)
 
 The launch screen reads the installed version, displays indeterminate progress during secure settings loading and starts the update check before opening the list. Slow network checks continue in the background. Update prompts wait for the main screen.

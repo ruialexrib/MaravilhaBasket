@@ -56,7 +56,7 @@ export default {async fetch(r,{DB,INITIAL_HASH:initial,ADMIN_HASH:owner},ctx){
  if(!DB)return new Response('Bind the D1 database as DB',{status:503})
  if(![initial,owner].every(x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x))||initial===owner)return fail(503)
  if(new URL(r.url).pathname!='/lista'){
-  try{await DB.prepare('SELECT 1').all();return new Response('MaravilhaBasket 2.8 | D1 OK',{headers:{'Cache-Control':'no-store'}})}
+  try{await DB.prepare('SELECT 1').all();return new Response('MaravilhaBasket 2.9 | D1 OK',{headers:{'Cache-Control':'no-store'}})}
   catch{return fail(503)}
  }
  if(r.method!=='POST')return fail(405)
@@ -78,8 +78,14 @@ export default {async fetch(r,{DB,INITIAL_HASH:initial,ADMIN_HASH:owner},ctx){
  q('CREATE TABLE IF NOT EXISTS mb_config(k TEXT PRIMARY KEY,v TEXT)'),
  q('CREATE TABLE IF NOT EXISTS mb_devices(id TEXT PRIMARY KEY,secret TEXT UNIQUE,label TEXT,stamp INTEGER)'),
  q('CREATE TABLE IF NOT EXISTS mb_limit(ip TEXT PRIMARY KEY,windowid INTEGER,n INTEGER)')])
- await DB.batch([q('CREATE TABLE IF NOT EXISTS items(id TEXT PRIMARY KEY,name TEXT,done INTEGER DEFAULT 0)'),q('CREATE TABLE IF NOT EXISTS trips(id TEXT PRIMARY KEY,stamp INTEGER,contents TEXT)')])
+ await DB.batch([q('CREATE TABLE IF NOT EXISTS items(id TEXT PRIMARY KEY,name TEXT,done INTEGER DEFAULT 0,addedAt INTEGER)'),q('CREATE TABLE IF NOT EXISTS trips(id TEXT PRIMARY KEY,stamp INTEGER,contents TEXT)')])
  await q("INSERT OR IGNORE INTO mb_config VALUES('session_start',?)",String(now)).run()
+ const hasDate=async()=> (await rows('PRAGMA table_info(items)')).some(c=>c.name==='addedAt')
+ if(!await hasDate()){
+  // Another isolate can finish the same additive migration first.
+  try{await q('ALTER TABLE items ADD COLUMN addedAt INTEGER').run()}
+  catch(e){if(!await hasDate())throw e}
+ }
  initialized.add(DB)
  }
  const family=(await rows("SELECT v FROM mb_config WHERE k='family'"))[0]?.v||initial
@@ -193,14 +199,14 @@ export default {async fetch(r,{DB,INITIAL_HASH:initial,ADMIN_HASH:owner},ctx){
   }
   if(!Array.isArray(names)||!names.length||names.length>12||!names.every(valid)||new Set(names.map(normal)).size!==names.length)return fail(400)
   if(names.some(n=>!available.some(x=>x.name===n)))return fail(409)
-  const commands=names.map(n=>q('INSERT INTO items(id,name) SELECT ?,? WHERE NOT EXISTS (SELECT 1 FROM items WHERE name=?)',crypto.randomUUID(),n,n))
+  const commands=names.map(n=>q('INSERT INTO items(id,name,addedAt) SELECT ?,?,? WHERE NOT EXISTS (SELECT 1 FROM items WHERE name=?)',crypto.randomUUID(),n,now,n))
   await DB.batch(commands)
   return grouped(await rows(listSQL))
  }
  if(managing){
   if(op==='export'){
    const [list,history]=await DB.batch([
-    q('SELECT id,name,done FROM items ORDER BY rowid'),
+    q('SELECT id,name,done,addedAt FROM items ORDER BY rowid'),
     q('SELECT id,stamp,contents FROM trips ORDER BY stamp DESC')])
    return reply([{format:'MaravilhaBasket',version:1,exportedAt:now,items:list.results,
     trips:history.results.map(t=>({id:t.id,stamp:t.stamp,items:JSON.parse(t.contents)}))}])
@@ -212,7 +218,12 @@ export default {async fetch(r,{DB,INITIAL_HASH:initial,ADMIN_HASH:owner},ctx){
     if(!Array.isArray(a)||new Set(a.map(x=>x?.id)).size!==a.length)throw Error()
     return a.map(x=>{
      if(!uuid(x?.id)||!valid(x.name)||![0,1].includes(x.done))throw Error()
-     return {id:x.id,name:x.name,done:x.done}
+     const item={id:x.id,name:x.name,done:x.done}
+     if(x.addedAt!==undefined){
+      if(x.addedAt!==null&&(!Number.isSafeInteger(x.addedAt)||x.addedAt<0||x.addedAt>8640000000000000))throw Error()
+      item.addedAt=x.addedAt
+     }
+     return item
     })
    }
    let list,history
@@ -236,7 +247,7 @@ export default {async fetch(r,{DB,INITIAL_HASH:initial,ADMIN_HASH:owner},ctx){
     }
     if(part.length)commands.push(q(sql,JSON.stringify(part)))
    }
-   chunks(list,"INSERT OR IGNORE INTO items(id,name,done) SELECT json_extract(value,'$.id'),json_extract(value,'$.name'),json_extract(value,'$.done') FROM json_each(?)")
+   chunks(list,"INSERT OR IGNORE INTO items(id,name,done,addedAt) SELECT json_extract(value,'$.id'),json_extract(value,'$.name'),json_extract(value,'$.done'),json_extract(value,'$.addedAt') FROM json_each(?)")
    const count=commands.length
    chunks(history,"INSERT OR IGNORE INTO trips(id,stamp,contents) SELECT json_extract(value,'$.id'),json_extract(value,'$.stamp'),json_extract(value,'$.contents') FROM json_each(?)")
    const results=commands.length?await DB.batch(commands):[]
@@ -260,7 +271,7 @@ export default {async fetch(r,{DB,INITIAL_HASH:initial,ADMIN_HASH:owner},ctx){
    const [header,parts]=await DB.batch([q('SELECT data FROM mb_copies WHERE k=?',body.file),q('SELECT data FROM mb_parts WHERE k=? ORDER BY part',body.file)])
    if(!header.results.length)return fail(404)
    const copy=JSON.parse(header.results[0].data+parts.results.map(p=>p.data).join(''))
-   const commands=[...copy.items.map(x=>q('INSERT OR IGNORE INTO items VALUES(?,?,?)',x.id,x.name,x.done)),...copy.trips.map(x=>q('INSERT OR IGNORE INTO trips VALUES(?,?,?)',x.id,x.stamp,x.contents))]
+   const commands=[...copy.items.map(x=>q('INSERT OR IGNORE INTO items(id,name,done,addedAt) VALUES(?,?,?,?)',x.id,x.name,x.done,x.addedAt??null)),...copy.trips.map(x=>q('INSERT OR IGNORE INTO trips VALUES(?,?,?)',x.id,x.stamp,x.contents))]
    for(let i=0;i<commands.length;i+=40)await DB.batch(commands.slice(i,i+40))
    return reply([])
   }
@@ -310,7 +321,7 @@ export default {async fetch(r,{DB,INITIAL_HASH:initial,ADMIN_HASH:owner},ctx){
   try{await backup('trip'+counter%12)}catch{return fail(503)}
  }
 if(op!=='list'&&!uuid(id))return fail(400)
-const snapshot="SELECT json_group_array(json_object('id',id,'name',name,'done',done)) FROM items"
+const snapshot="SELECT json_group_array(json_object('id',id,'name',name,'done',done,'addedAt',addedAt)) FROM items"
 if(op==='finish'){
  if(!Array.isArray(items)||!items.length||!Array.isArray(carry)||!carry.every(uuid))return fail(400)
  const data=JSON.stringify(items), trip=crypto.randomUUID()
@@ -319,9 +330,9 @@ if(op==='finish'){
  q('DELETE FROM items WHERE EXISTS(SELECT 1 FROM trips WHERE id=?) AND (done=1 OR id NOT IN (SELECT value FROM json_each(?)))',trip,JSON.stringify(carry))
  ])
  if(!result.meta.changes)return fail(409)
-}else if(op==='add'&&valid(name))await q('INSERT OR IGNORE INTO items(id,name) VALUES (?,?)',id,name.trim()).run()
+}else if(op==='add'&&valid(name))await q('INSERT OR IGNORE INTO items(id,name,addedAt) VALUES (?,?,?)',id,name.trim(),now).run()
 else if(op==='many'&&Array.isArray(names)&&names.length&&names.length<=30&&names.every(valid))
- await DB.batch(names.map((n,i)=>q('INSERT OR IGNORE INTO items(id,name) VALUES (?,?)',id.slice(0,32)+i.toString(16).padStart(4,'0'),n.trim())))
+ await DB.batch(names.map((n,i)=>q('INSERT OR IGNORE INTO items(id,name,addedAt) VALUES (?,?,?)',id.slice(0,32)+i.toString(16).padStart(4,'0'),n.trim(),now)))
 else if(op==='removeItem'){
  if(!device||body.confirm!==true||typeof done!=='boolean'||!valid(name))return fail(400)
  const result=await q('DELETE FROM items WHERE id=? AND name=? AND done=?',id,name,done?1:0).run()

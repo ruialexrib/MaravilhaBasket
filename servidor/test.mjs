@@ -13,6 +13,14 @@ const api=(await import('data:text/javascript;base64,'+Buffer.from(mock).toStrin
 const root={'X-Admin':admin},dev={'X-Device':token},fam={'X-Cesto':key}
 async function req(op,fields={},status=200,headers=fam,ctx){const r=new Request('https://example.org/lista',{method:'POST',headers,body:JSON.stringify({op,id:crypto.randomUUID(),...fields})});let a=await api.fetch(r,{DB,INITIAL_HASH:digest(key),ADMIN_HASH:digest(admin)},ctx);assert.equal(a.status,status,op+' '+a.status+' expected '+status);if(status===200)return a.json()}
 try{
+// Upgrade a populated pre-2.9 database without fabricating insertion times.
+db.exec('CREATE TABLE items(id TEXT PRIMARY KEY,name TEXT,done INTEGER DEFAULT 0)')
+const oldId=crypto.randomUUID()
+db.prepare('INSERT INTO items VALUES(?,?,?)').run(oldId,'Legacy',0)
+const [legacy]=await req('list')
+assert.equal(legacy.addedAt,null)
+assert.equal(legacy.id,oldId)
+db.prepare('DELETE FROM items WHERE id=?').run(oldId)
 await req('history',{},403,{})
 await req('devices',{},400)
 const id=crypto.randomUUID()
@@ -36,7 +44,10 @@ await req('enroll',{id,secret:token,name:'Test'})
    const contents=['Café','Milk','Bread','Tea',...(i?[]:['Eggs','Eggs'])].map(name=>({name,done:name==='Tea'?0:1,id:crypto.randomUUID()}))
    db.prepare('INSERT INTO trips VALUES(?,?,?)').run(crypto.randomUUID(),now-i,JSON.stringify(contents))
   }
-  await req('add',{name:'CAFE'},200,dev)
+  const [single]=await req('add',{name:'CAFE'},200,dev)
+  assert.equal(single.addedAt,now)
+  now++
+  assert.equal((await req('add',{id:single.id,name:'CAFE'},200,dev))[0].addedAt,now-1)
   globalThis.fetch=async(url,options)=>{
    assert.equal(url,'https://groq.example.org/openai/v1/chat/completions')
    assert.ok(options.headers.Authorization==='Bearer '+config.apiKey)
@@ -47,6 +58,7 @@ await req('enroll',{id,secret:token,name:'Test'})
   await req('suggest',{},429,dev)
   await req('pick',{names:['Tea']},409,dev)
   assert.deepEqual((await req('pick',{names:['Milk']},200,dev)).map(x=>x.name),['Milk','CAFE'])
+  assert.equal((await req('list',{},200,dev))[0].addedAt,now)
   await req('pick',{names:['Milk']},409,dev)
   now+=16000
   globalThis.fetch=async()=>new Response(null,{status:401})
@@ -116,9 +128,14 @@ await req('enroll',{id,secret:token,name:'Test'})
 db.prepare('UPDATE mb_devices SET stamp=0 WHERE id=?').run(id)
 assert.equal((await req('devices',{},200,root))[0].id,id)
 let a=await req('many',{names:['Milk','Café','Water']},200,dev)
+const inserted=now
+assert(a.every(x=>x.addedAt===inserted))
+now+=1000
 let items=await req('check',{id:a[0].id,done:true})
 await req('finish',{items:a},409)
 let b=await req('finish',{items,carry:[a[1].id]})
+assert.equal(b[0].addedAt,inserted)
+assert(JSON.parse((await req('history'))[0].contents).every(x=>x.addedAt===inserted))
 assert.equal(b.length,1);assert.equal(b[0].id,a[1].id)
 assert.equal(JSON.parse((await req('history'))[0].contents).length,3)
 await req('clear',{},403);await req('delete',{},403)
@@ -145,6 +162,8 @@ for(let i=0;i<55;i++)db.prepare('INSERT INTO trips VALUES(?,?,?)').run(crypto.ra
 const [data]=await req('export',{},200,root)
 assert.equal(data.trips.length,56)
 assert.equal(data.items.length,3)
+assert(data.items.every(x=>x.addedAt===inserted))
+await req('import',{data:{...data,items:[{...data.items[0],addedAt:-1}]}},400,root)
 assert.deepEqual(Object.keys(data).sort(),['exportedAt','format','items','trips','version'])
 await req('import',{data:{...data,items:[{name:'invalid'}]}},400,root)
 db.exec('DELETE FROM trips;DELETE FROM items')
