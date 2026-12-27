@@ -1,0 +1,48 @@
+name: Docker security
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TRIVY: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build a local image without credentials
+        run: |
+          docker build --tag basket-ci:local .
+          docker save basket-ci:local -o "$RUNNER_TEMP/image.tar"
+          mkdir -p "$RUNNER_TEMP/trivy" reports
+      - name: Generate CycloneDX build image inventory
+        run: |
+          docker run --rm --network none -v "$RUNNER_TEMP/image.tar:/image.tar:ro" \
+            "$TRIVY" image --input /image.tar --offline-scan --skip-db-update \
+            --skip-java-db-update --disable-telemetry --format cyclonedx > reports/build.cdx.json
+          jq -e '.bomFormat=="CycloneDX" and (.components | length > 0)' reports/build.cdx.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: build-image-sbom
+          path: reports/build.cdx.json
+          retention-days: 7
+          if-no-files-found: error
+      - name: Download public vulnerability database
+        run: |
+          docker run --rm -v "$RUNNER_TEMP/trivy:/cache" "$TRIVY" image \
+            --cache-dir /cache --disable-telemetry --download-db-only
+      - name: Scan offline and reject fixable critical vulnerabilities
+        run: |
+          docker run --rm --network none -v "$RUNNER_TEMP/trivy:/cache" \
+            -v "$RUNNER_TEMP/image.tar:/image.tar:ro" "$TRIVY" image --input /image.tar \
+            --cache-dir /cache --offline-scan --skip-db-update --skip-java-db-update \
+            --disable-telemetry --scanners vuln --severity HIGH,CRITICAL --format json > reports/vulns.json
+          jq -r '.Results[]?.Vulnerabilities[]? | [.VulnerabilityID,.PkgName,.Severity,.FixedVersion] | @tsv' reports/vulns.json
+          jq -e '[.Results[]?.Vulnerabilities[]? | select(.Severity=="CRITICAL" and (.FixedVersion | length)>0)] | length==0' reports/vulns.json

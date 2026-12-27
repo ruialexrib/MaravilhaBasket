@@ -41,7 +41,7 @@ def check_manifest(root, debug):
 
 def check_release(apk, metadata, root):
     version = root.get(ANDROID + "versionName")
-    require(metadata["tagName"] == "v" + version, "Release tag differs from APK version")
+    require(metadata["tag_name"] == "v" + version, "Release tag differs from APK version")
     assets = [a for a in metadata["assets"] if a["name"].endswith(".apk")]
     require(len(assets) == 1 and assets[0]["name"] == apk.name, "Expected one release APK")
     digest = hashlib.sha256(apk.read_bytes()).hexdigest()

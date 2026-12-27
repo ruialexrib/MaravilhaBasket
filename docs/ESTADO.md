@@ -1,5 +1,13 @@
 # Project status
 
+## Security automation
+
+GitHub Actions uses read-only repository permissions and pinned actions. Dependabot checks Docker and Actions weekly. Security scans Git history with Gitleaks, checks tracked paths and synthetic test hosts, runs actionlint and applies local Semgrep rules to Java and JavaScript. Docker security publishes a seven-day CycloneDX inventory of the build image, reports HIGH and CRITICAL findings and fails on fixable CRITICAL findings. Review pinned scanner images manually.
+
+Release integrity checks the published APK against its GitHub digest, SHA-256 in release notes, version tag, Android policy and the public v2.10 signer fingerprint. Manual and weekly runs check the latest release. Publish one APK per release and include its SHA-256 as a separate word in the notes. Signing remains local.
+
+Local Docker debug build and synthetic policy tests passed. No Worker or D1 changes. These checks detect issues after push. They cannot prevent a secret from reaching GitHub or verify the deployed Worker.
+
 ## Android 2.10 (12)
 
 Updated the manifest, About dialog and README for the private Android release. The local Docker release build passed the 17 address checks, SQLite Worker tests, APK signature verification and checksum verification. The signing certificate matches the supplied keystore. No earlier release APK was available for comparison. Verify an in-place update on a device. No Worker deployment, database changes or credential rotation. Server-side features depend on the deployed Worker version.
