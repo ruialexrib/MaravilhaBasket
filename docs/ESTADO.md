@@ -1,5 +1,15 @@
 # Project status
 
+## Worker 2.10
+
+Android 2.16 keeps the same API. GPT-OSS 20B and 120B use low reasoning effort, temperature 0.1 and strict JSON schemas. Other models retain JSON object mode. Category labels are validated against the family list. Requests time out after eight seconds. Suggestions fall back to local ranking during errors or cooldown. The one-day cache in mb_config stores a fingerprint and indices. Eligibility is recalculated on each request, including when saving selections.
+
+Within ten trips, count each product once per trip. Ignore purchase gaps under a day when estimating frequency. With one usable gap, wait half that interval. With more, wait 80% of the median. Rank by purchase count weighted by how overdue the item is, capped at twice its count. No usable gap means frequency only.
+
+Back up D1 and keep the private 2.9 Worker. Replace the code preserving DB and both verifiers. No schema change or credential rotation. First initialization adds missing base categories for unambiguous pack variants without replacing existing mappings. Exact assignments take precedence. Rolling back to 2.9 leaves those mappings and ignores the new cache. No deployment performed.
+
+In-memory SQLite and synthetic GroqCloud checks used openai/gpt-oss-20b. Final classification matched 39 of 40 expected labels in two development batches, including examples used to tune the prompt. Papo-seco missed the expected bakery category. Both suggestion runs excluded a recently purchased recurring item and reused cached results. Live D1 and device integration remain unverified.
+
 ## Single Android 2.16 walkthrough
 
 Combined the two 2.16 emulator sequences into one eight-step README tour with simulated AI responses. Verified all 94 frames, continuous numbering and looping. The local version badge links to the release. Documentation only.

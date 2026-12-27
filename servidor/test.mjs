@@ -15,11 +15,14 @@ async function req(op,fields={},status=200,headers=fam,ctx){const r=new Request(
 try{
 // Upgrade a populated pre-2.9 database without fabricating insertion times.
 db.exec('CREATE TABLE items(id TEXT PRIMARY KEY,name TEXT,done INTEGER DEFAULT 0)')
+db.exec("CREATE TABLE mb_products(k TEXT PRIMARY KEY,category TEXT NOT NULL); INSERT INTO mb_products VALUES('farinha 1kg','Mercearia'),('sumo 1l','Bebidas'),('sumo 2l','Outros')")
 const oldId=crypto.randomUUID()
 db.prepare('INSERT INTO items VALUES(?,?,?)').run(oldId,'Legacy',0)
 const [legacy]=await req('list')
 assert.equal(legacy.addedAt,null)
 assert.equal(legacy.id,oldId)
+assert.equal(db.prepare("SELECT category FROM mb_products WHERE k='farinha'").get().category,'Mercearia')
+assert.equal(db.prepare("SELECT category FROM mb_products WHERE k='sumo'").get(),undefined)
 db.prepare('DELETE FROM items WHERE id=?').run(oldId)
 await req('history',{},403,{})
 await req('devices',{},400)
@@ -48,21 +51,24 @@ await req('enroll',{id,secret:token,name:'Test'})
   assert.equal(single.addedAt,now)
   now++
   assert.equal((await req('add',{id:single.id,name:'CAFE'},200,dev))[0].addedAt,now-1)
+  let requests=0
   globalThis.fetch=async(url,options)=>{
+   requests++
    assert.equal(url,'https://groq.example.org/openai/v1/chat/completions')
    assert.ok(options.headers.Authorization==='Bearer '+config.apiKey)
    assert.deepEqual(JSON.parse(JSON.parse(options.body).messages[1].content).map(x=>x.name),['Milk','Bread'])
    return Response.json({choices:[{message:{content:JSON.stringify({ids:[1,0,1,99]})}}]})
   }
   assert.deepEqual(await req('suggest',{},200,dev),[{name:'Bread',count:2},{name:'Milk',count:2}])
-  await req('suggest',{},429,dev)
+  assert.deepEqual(await req('suggest',{},200,dev),[{name:'Bread',count:2},{name:'Milk',count:2}])
+  assert.equal(requests,1)
   await req('pick',{names:['Tea']},409,dev)
   assert.deepEqual((await req('pick',{names:['Milk']},200,dev)).map(x=>x.name),['Milk','CAFE'])
   assert.equal((await req('list',{},200,dev))[0].addedAt,now)
   await req('pick',{names:['Milk']},409,dev)
   now+=16000
   globalThis.fetch=async()=>new Response(null,{status:401})
-  await req('suggest',{},502,dev)
+  assert.deepEqual(await req('suggest',{},200,dev),[{name:'Bread',count:2}])
   await req('categories',{},403)
   await req('categoryAdd',{name:'Garden'},403,dev)
   await req('categoryAdd',{name:'  '},400,root)
@@ -82,7 +88,7 @@ await req('enroll',{id,secret:token,name:'Test'})
   globalThis.fetch=async(url,options)=>{
    const payload=JSON.parse(JSON.parse(options.body).messages[1].content)
    assert.deepEqual(payload.products,['Milk','CAFE'])
-   return Response.json({choices:[{message:{content:JSON.stringify({indices:[4,8]})}}]})
+   return Response.json({choices:[{message:{content:JSON.stringify({labels:['Lacticínios e ovos','Bebidas']})}}]})
   }
   await req('list',{},200,dev,ctx)
   await job
@@ -106,7 +112,7 @@ await req('enroll',{id,secret:token,name:'Test'})
   globalThis.fetch=async()=>{
    started()
    await pending
-   return Response.json({choices:[{message:{content:JSON.stringify({indices:[0]})}}]})
+   return Response.json({choices:[{message:{content:JSON.stringify({labels:['Fruta e legumes']})}}]})
   }
   await req('list',{},200,dev,ctx)
   await Promise.race([called,job.then(()=>assert.fail('Classification did not start'))])
@@ -114,10 +120,40 @@ await req('enroll',{id,secret:token,name:'Test'})
   resume()
   await job
   assert.equal((await req('list',{},200,dev))[0].category,'Garden')
+  const [pack]=await req('add',{name:'Leite 1 L'},200,dev)
+  await req('categorySet',{...pack,category:'Garden'},200,dev)
+  assert.equal((await req('add',{name:'Leite 1L'},200,dev))[0].category,'Garden')
+  assert.equal((await req('add',{name:'Leite sem lactose 1 L'},200,dev))[0].category,'Outros')
+  await req('aiSave',{...config,model:'openai/gpt-oss-20b'},200,root)
+  const day=86400000
+  for(const age of [1,8,15,22,31,61]){
+   const products=[]
+   if([1,31,61].includes(age))products.push('Detergente')
+   if([8,15,22].includes(age))products.push('Leite','Cenouras','Arroz 1kg','Arroz 1 kg')
+   db.prepare('INSERT INTO trips VALUES(?,?,?)').run(crypto.randomUUID(),now-age*day,JSON.stringify(products.map(name=>({name,done:1,id:crypto.randomUUID()}))))
+  }
+  now+=16000
+  let optionsSeen
+  globalThis.fetch=async(url,options)=>{
+   optionsSeen=JSON.parse(options.body)
+   return Response.json({choices:[{message:{content:'invalid'}}]})
+  }
+  const local=await req('suggest',{},200,dev)
+  assert.equal(optionsSeen.reasoning_effort,'low')
+  assert.equal(optionsSeen.temperature,0.1)
+  assert.equal(optionsSeen.response_format.json_schema.strict,true)
+  assert.ok(!local.some(x=>x.name==='Detergente'||x.name==='Leite'))
+  assert.deepEqual(local.slice(0,2),[{name:'Cenouras',count:3},{name:'Arroz 1kg',count:3}])
+  assert.ok(JSON.parse(optionsSeen.messages[1].content).every(x=>Object.keys(x).sort().join()==='count,id,name'))
+  await req('pick',{names:['Detergente']},409,dev)
+  now+=16000
+  globalThis.fetch=async()=>{throw Error('offline')}
+  assert.deepEqual(await req('suggest',{},200,dev),local)
   await req('aiSave',{disable:true},200,root)
+  assert.equal(db.prepare("SELECT v FROM mb_config WHERE k='suggest_cache'").get(),undefined)
   assert.equal((await req('categories',{},200,dev))[0].automatic,false)
   await req('categoryAuto',{enabled:true},400,root)
-  assert.equal((await req('categorySet',{...newItem,category:'Casa'},200,dev))[0].category,'Casa')
+  assert.equal((await req('categorySet',{...newItem,category:'Casa'},200,dev)).find(x=>x.id===newItem.id).category,'Casa')
   assert.equal(await enabled(),null)
   await req('suggest',{},409,dev)
  }finally{

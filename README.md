@@ -28,19 +28,19 @@ Type or dictate items in European Portuguese, share the list with your family an
 
 ## AI suggestions and categories
 
-**Suggestions.** Tap **IA** next to **Voz** and confirm the request. Items qualify if you bought them on at least two of the last ten trips and they are missing from the current list. Choose what you need and tap **Guardar**. Only selected items are added.
+**Suggestions.** Tap **IA** next to **Voz** and confirm the request. The Worker checks the last ten trips for missing products bought at least twice. It groups common pack sizes and uses the time between purchases to avoid suggesting items too soon. Choose what you need and tap **Guardar**. Only selected items are added.
 
 **Categories.** Automatic classification has a separate switch. Unclassified items appear under **Outros**. Tap the tag beside any item to correct its category for the whole family, including past trips. Manual choices take priority and work without AI.
 
 <details>
 <summary>Set up GroqCloud and review what gets shared</summary>
 
-1. In **Administração → Configurar sugestões**, enter a Groq model ID that supports JSON object mode and your API key. Tap **Guardar**. The Worker stores the key encrypted in D1. The first request with eligible items tests the credentials.
+1. In **Administração → Configurar sugestões**, enter a Groq model ID that supports JSON object mode and your API key. Tap **Guardar**. The Worker stores the key encrypted in D1. For GPT-OSS models the Worker uses strict JSON output. If Groq is unavailable, the Worker returns suggestions based on shopping history alone.
 2. To enable automatic classification, open **Administração → Gerir categorias → Ativar classificação por IA**. You can also create your own categories here.
 
 | Feature | What the Worker sends to Groq |
 | --- | --- |
-| Suggestions | Names and purchase counts for up to 30 eligible items per confirmed request. Groq ranks up to 12 suggestions. |
+| Suggestions | Names and purchase counts for up to 30 eligible items per confirmed request. Up to 12 suggestions are shown. Matching results are reused for up to 24 hours. Purchase dates stay on the Worker. |
 | Automatic classification | Category labels and up to 20 unclassified item names per minute from the list or history while enabled. |
 
 Groq usage may incur charges. Use **Desativar** in the suggestions settings to remove the key and turn off both features.
@@ -79,7 +79,7 @@ One person sets this up once per family. The Worker runs the API and D1 stores t
    node servidor/preparar.mjs
    ```
 
-5. **Deploy the API.** Open the private folder printed by the command. In the Worker's **Edit code** screen, replace the sample code with the contents of the generated `Worker.js` and select **Deploy**. Open the Worker's HTTPS URL in a browser and check for `MaravilhaBasket 2.9 | D1 OK`.
+5. **Deploy the API.** Open the private folder printed by the command. In the Worker's **Edit code** screen, replace the sample code with the contents of the generated `Worker.js` and select **Deploy**. Open the Worker's HTTPS URL in a browser and check for `MaravilhaBasket 2.10 | D1 OK`.
 6. **Connect the family.** Share the Worker URL and the code in `Family.txt` privately with family members. Keep `Administrator.txt` for the administrator. Never commit any of the three generated files. Follow [Get started](#get-started) on each phone.
 
 [Server setup and security](docs/SETUP.md) · [Backups and recovery](docs/SETUP.md#export-and-recovery) · [Build with Docker](docs/COMPILAR.md)
