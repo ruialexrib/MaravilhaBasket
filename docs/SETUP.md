@@ -10,7 +10,7 @@ Install Docker Desktop or Docker Engine with Compose v2. From the project root, 
 docker compose run --rm --build debug
 ```
 
-This runs the tests and generates a debug APK and its SHA-256 checksum. Install `build/MaravilhaBasket-2.11-debug.apk` on your phone. It can coexist with the release app.
+This runs the tests and generates a debug APK and its SHA-256 checksum. Install `build/MaravilhaBasket-2.12-debug.apk` on your phone. It can coexist with the release app.
 
 The APK contains no family server address. If you already have your family's Worker URL and access code, skip to step 3.
 
@@ -25,7 +25,7 @@ The APK contains no family server address. If you already have your family's Wor
 
 ### 3. Connect your phone
 
-1. Select **Configurar ligação** (Set up connection) on the sign-in screen or **Menu → Ligação à base de dados** (Database connection). Enter the Worker's HTTPS URL, test it and save. Check the domain before entering any codes. The test only checks the service response.
+1. Select **Configurar ligação** (Set up connection) on first launch. To change the server later, open **Menu → Administração → Ligação à base de dados** (Administration → Database connection). Enter the Worker's HTTPS URL, test it and save. Check the domain before entering any codes. The test only checks the service response.
 2. Sign in with the code in `Family.txt`. Keep `Administrator.txt` for the administrator.
 3. To revoke access on the previous server, sign out before switching. Switching clears saved codes and cached data on this phone. To move data between servers, export JSON from the source and import it at the destination.
 
@@ -42,7 +42,7 @@ The APK contains no family server address. If you already have your family's Wor
 
 ## App updates
 
-Install 2.11 manually over earlier releases. A connection saved explicitly on the phone remains available. If the previous version relied on a built-in address, configure the server and sign in again. Save the address and codes privately before upgrading. No old credentials go to a newly configured host.
+On 2.11, launch the release app or use the manual update check to install 2.12. On older versions, install the latest APK manually. A connection saved explicitly on the phone remains available. If the previous version relied on a built-in address, configure the server and sign in again. Save the address and codes privately before upgrading. No old credentials go to a newly configured host.
 
 On launch the release app checks the latest public GitHub release without credentials. A private repository, a network failure or a rate limit leaves the app usable. Retry in **Sobre → Verificar atualizações**. Debug builds skip the updater.
 

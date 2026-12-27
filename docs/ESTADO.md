@@ -1,5 +1,9 @@
 # Project status
 
+## Android 2.12 (14)
+
+Moved database connection settings under Administration. First launch keeps the setup shortcut. Connection recovery remains available from the administrator sign-in and error screens. Docker debug and release builds, the 2.11 to 2.12 update policy test and Python checks passed. The release certificate matches 2.11. Verify the update prompt, in-place installation and back navigation on a phone. No Worker or data changes required.
+
 ## Android 2.11 (13) and Worker 2.6 source
 
 Both APK variants omit server configuration. Configure the family connection on the phone. The release app checks public GitHub Releases on launch and verifies the download and signer before asking Android to install it. The initial upgrade from 2.10 is manual. The 2.10 APK asset was backed up privately and removed from GitHub.

@@ -20,6 +20,8 @@ public class UpdatePolicyTest {
   String name="MaravilhaBasket-2.10-release.apk";
   UpdatePolicy p=build("v2.10",name,3);
   require(p.newerThan("2.9"));
+  UpdatePolicy next=build("v2.12","MaravilhaBasket-2.12-release.apk",3);
+  require(next.newerThan("2.11")&&!next.newerThan("2.12"));
   require(!p.newerThan("2.10.0")&&!p.newerThan("2.11")&&!p.newerThan("3.0"));
   require(build("v2.10.1","MaravilhaBasket-2.10.1-release.apk",3).newerThan("2.10"));
   reject(()->build("v2.10-beta",name,3));

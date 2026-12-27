@@ -138,12 +138,11 @@ public class Main extends Activity {
   key=session=deviceId="";past=false;current=new JSONArray();screen();
  }
  void menu(){
-  String[] entries=login?new String[]{"Administração","Ligação à base de dados","Sobre","Voz"}:new String[]{"Administração","Ligação à base de dados","Sobre","Voz","Terminar sessão"};
+  String[] entries=login?new String[]{"Administração","Sobre","Voz"}:new String[]{"Administração","Sobre","Voz","Terminar sessão"};
   new AlertDialog.Builder(this).setTitle("MaravilhaBasket").setItems(entries,(d,i)->{
-   if(i==3){voiceOptions();return;}
-   if(i==2){about();return;}
+   if(i==2){voiceOptions();return;}
+   if(i==1){about();return;}
    if(i==0){if(endpoint.isEmpty())settings(false);else adminLogin();return;}
-   if(i==1){settings(false);return;}
    new AlertDialog.Builder(this).setMessage("Terminar a sessão e apagar os dados e o código de administração guardados neste telemóvel?").setPositiveButton("Sair",(x,y)->request("logout",null)).setNegativeButton("Cancelar",null).show();
   }).show();
  }
@@ -202,7 +201,7 @@ public class Main extends Activity {
    e.setText("");manage(a,"devices",null,null);
   }),-1,52,10);
   if(prefs.contains("admin"))action(c,"Esquecer código de administração",true,v->forget());
-  action(c,"Configurar outra ligação",false,v->settings(false));
+  action(c,"Ligação à base de dados",false,v->settings(true));
  }
  void rotate(String admin,String target,String heading){
   new AlertDialog.Builder(this).setTitle(heading).setMessage("Será criado um novo código da família. O anterior deixa de funcionar. As restantes sessões autorizadas continuam ativas.").setNegativeButton("Cancelar",null).setPositiveButton("Confirmar",(x,y)->manage(admin,"rotate",target,null)).show();
@@ -216,7 +215,7 @@ public class Main extends Activity {
   LinearLayout account=card("Acesso neste dispositivo",prefs.contains("admin")?"Código guardado · Confirmação obrigatória":"Código não guardado.");
   if(prefs.contains("admin"))action(account,"Esquecer código de administração",true,v->forget());
   LinearLayout connection=card("Base de dados","A lista e o histórico são sincronizados pelo servidor indicado acima.");
-  action(connection,"Configurar ligação",false,v->settings(true));
+  action(connection,"Ligação à base de dados",false,v->settings(true));
   LinearLayout files=card("Dados e cópias de segurança","Guarda uma cópia privada ou recupera artigos em falta.");
   action(files,"Exportar ou importar dados",false,v->filesMenu(admin));
   action(files,"Recuperar uma cópia",false,v->manage(admin,"backups",null,null));
@@ -322,7 +321,7 @@ public class Main extends Activity {
     if(op.equals("devices")){
      panel(1,"Administração");LinearLayout c=card("Acesso indisponível",error);
      action(c,"Tentar novamente",false,v->adminLogin());
-     action(c,"Configurar ligação",false,v->settings(false));
+     action(c,"Ligação à base de dados",false,v->settings(true));
      if(prefs.contains("admin"))action(c,"Esquecer código de administração",true,v->forget());
     }else note(error);
    });}
@@ -358,7 +357,6 @@ public class Main extends Activity {
  status.setText("Introduz o código uma vez. A sessão fica protegida neste telemóvel.");add(content,status,-1,-2,12);
  field=input("Código da família");field.setSingleLine();field.setInputType(129);field.setImportantForAutofill(2);add(content,field,-1,56,18);
  add(content,btn("Entrar",jade,v->{if(busy)return;String inputCode=field.getText().toString().trim().toLowerCase(Locale.ROOT);if(!inputCode.matches("[a-f0-9]{24}")){field.setError("Confirma os 24 caracteres do código.");return;}key=inputCode;request("list",null);}),-1,52,10);
- action(content,"Configurar ligação",false,v->settings(false));
  return;}
  LinearLayout tabs=box(false);add(content,tabs,-1,46,0);
  tab=btn("Lista atual",past?white:navy,v->switchTab(false));history=btn("Histórico",past?navy:white,v->switchTab(true));
@@ -378,7 +376,7 @@ public class Main extends Activity {
  }
  void switchTab(boolean next){if(busy){note("Aguarda a sincronização.");return;}if(past!=next){past=next;screen();}else request(past?"history":"list",null);}
  void about(){
- AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle("MaravilhaBasket 2.11").setMessage("Desenvolvido por Rui Ribeiro\nGitHub · @ruialexrib").setPositiveButton("Fechar",null).setNeutralButton("GitHub",(d,i)->{try{startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://github.com/ruialexrib")));}catch(Exception e){note("github.com/ruialexrib");}});
+ AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle("MaravilhaBasket 2.12").setMessage("Desenvolvido por Rui Ribeiro\nGitHub · @ruialexrib").setPositiveButton("Fechar",null).setNeutralButton("GitHub",(d,i)->{try{startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://github.com/ruialexrib")));}catch(Exception e){note("github.com/ruialexrib");}});
  if(UpdatePolicy.APP.equals(getPackageName()))b.setNegativeButton("Verificar atualizações",(d,i)->updates.check(true));
  b.show();}
  void showTrip(JSONObject trip,String date,JSONArray entries,int purchased){

@@ -23,7 +23,7 @@ For tests alone, run `docker compose run --rm --build test`.
 1. Keep the original `MaravilhaBasket.p12` and password file private and outside the project. Store the password on a single UTF-8 line without a BOM. An update requires the original signing key.
 2. Copy `.env.example` to `.env` using `Copy-Item .env.example .env` in PowerShell or `cp .env.example .env` in Bash. Preserve any configured file.
 3. Set `KEYSTORE_FILE` and `PASSWORD_FILE` to absolute paths. Use single quotes for spaces and forward slashes on Windows, e.g. `'C:/Private Keys/MaravilhaBasket.p12'`. Keep the password out of `.env`.
-4. Increment `versionCode` and update `versionName` in the manifest and the **Sobre** (About) text. Rebuilding 2.11 alone does not create a newer release.
+4. Increment `versionCode` and update `versionName` in the manifest and the **Sobre** (About) text. Rebuilding 2.12 alone does not create a newer release.
 5. Validate and build with the commands below.
 
 ```sh
