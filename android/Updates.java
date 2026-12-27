@@ -17,7 +17,7 @@ final class Updates {
  static final int PERMISSION=65;
  private final Main app;
  private final ExecutorService worker=Executors.newSingleThreadExecutor();
- private boolean active,checking,downloading,waiting,checked,manual;
+ private boolean ready,active,checking,downloading,waiting,checked,manual;
  private UpdatePolicy pending;
  private AlertDialog dialog;
  private volatile HttpsURLConnection connection;
@@ -47,6 +47,8 @@ final class Updates {
   }catch(IOException ignored){}
  }
 
+ boolean checking(){return checking;}
+ void ready(){ready=true;offer();}
  void start(){if(!checked)check(false);}
  void resume(){active=true;offer();}
  void pause(){active=false;}
@@ -76,14 +78,14 @@ final class Updates {
  private void complete(UpdatePolicy update,String message){
   app.runOnUiThread(()->{
    if(worker.isShutdown())return;
-   checking=false;pending=update;
+   checking=false;pending=update;app.launchChecked();
    if(active&&manual&&update==null)app.note(message);
    manual=false;offer();
   });
  }
 
  private void offer(){
-  if(!active||pending==null||waiting||downloading||dialog!=null||app.isFinishing())return;
+  if(!ready||!active||pending==null||waiting||downloading||dialog!=null||app.isFinishing())return;
   dialog=new AlertDialog.Builder(app).setTitle("Atualização disponível")
    .setMessage("Queres descarregar e instalar o MaravilhaBasket "+pending.version+"? O Android poderá pedir confirmação.")
    .setNegativeButton("Agora não",(d,i)->pending=null)

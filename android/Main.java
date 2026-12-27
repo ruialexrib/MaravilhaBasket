@@ -52,13 +52,24 @@ public class Main extends Activity {
   return new String(c.doFinal(android.util.Base64.decode(raw.substring(p+1),2)),"UTF-8");
  }
  long splashEnd;
+ TextView launchStatus;
+ String installedVersion(){
+  try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}
+  catch(android.content.pm.PackageManager.NameNotFoundException e){return "";}
+ }
  final Updates updates=new Updates(this);
  final Runnable enterApp=()->{
   if(isFinishing()||isDestroyed())return;
-  splashEnd=0;
+  splashEnd=0;launchStatus=null;
   screen();
-  updates.start();
+  updates.ready();
  };
+ void launchChecked(){
+  if(launchStatus==null)return;
+  launchStatus.setText("A abrir a aplicação…");
+  handler.removeCallbacks(enterApp);
+  handler.postDelayed(enterApp,Math.max(0,splashEnd-SystemClock.elapsedRealtime()));
+ }
  protected void onSaveInstanceState(Bundle out){
   out.putLong("introUntil",splashEnd);
   updates.save(out);
@@ -67,7 +78,7 @@ public class Main extends Activity {
  void launch(Bundle saved){
   long now=SystemClock.elapsedRealtime();
   splashEnd=saved==null?now+2000:Math.min(now+2000,saved.getLong("introUntil",0));
-  if(splashEnd<=now){enterApp.run();return;}
+
   login=true;
   LinearLayout intro=box(true);
   intro.setGravity(Gravity.CENTER);
@@ -77,7 +88,7 @@ public class Main extends Activity {
   boolean small=getResources().getConfiguration().screenHeightDp<480;
   ImageView logo=new ImageView(this);
   logo.setImageResource(getResources().getIdentifier("icon","drawable",getPackageName()));
-  int size=small?96:156;
+  int size=small?62:136;
   add(intro,logo,size,size,0);
   TextView brand=label("MaravilhaBasket",32,white,true);
   brand.setGravity(Gravity.CENTER);brand.setMaxLines(1);
@@ -86,7 +97,15 @@ public class Main extends Activity {
   word.setSpan(new android.text.style.ForegroundColorSpan(jade),9,word.length(),0);
   brand.setText(word);
   add(intro,brand,-1,48,0);
-  View dash=new View(this);bg(dash,jade);add(intro,dash,36,3,small?8:24);
+  TextView version=label("Versão "+installedVersion(),15,jade,true);
+  version.setGravity(Gravity.CENTER);add(intro,version,-1,-2,2);
+  ProgressBar progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+  progress.setIndeterminate(true);
+  progress.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(jade));
+  add(intro,progress,210,12,small?6:22);
+  launchStatus=label("A verificar configurações…",14,white,false);
+  launchStatus.setGravity(Gravity.CENTER);launchStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+  add(intro,launchStatus,-1,-2,4);
   TextView author=label("Desenvolvido por Rui Ribeiro",16,white,true);
   author.setGravity(Gravity.CENTER);
   add(intro,author,-1,-2,small?10:24);
@@ -94,19 +113,25 @@ public class Main extends Activity {
   github.setGravity(Gravity.CENTER);
   add(intro,github,-1,-2,5);
   setContentView(intro);
-  intro.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener(){
-   public boolean onPreDraw(){
-    intro.getViewTreeObserver().removeOnPreDrawListener(this);
-    if(saved==null)splashEnd=SystemClock.elapsedRealtime()+2000;
-    handler.postDelayed(enterApp,Math.max(0,splashEnd-SystemClock.elapsedRealtime()));
-    return true;
-   }
-  });
+  new Thread(()->{
+   try{
+    synchronized(Main.class){loadSettings();}
+    runOnUiThread(()->{
+     if(isDestroyed()||isFinishing())return;
+     launchStatus.setText("A verificar atualizações…");
+     updates.start();
+     if(!updates.checking())launchChecked();
+     else handler.postDelayed(enterApp,splashEnd==0?0:Math.max(0,splashEnd+2000-SystemClock.elapsedRealtime()));
+    });
+   }catch(Exception e){runOnUiThread(()->{if(!isDestroyed()&&!isFinishing())storageError();});}
+  }).start();
  }
  public void onCreate(Bundle b){
   super.onCreate(b);getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
   prefs=getSharedPreferences("basket_cloudflare24",0);
-  try{
+  updates.restore(b);launch(b);
+ }
+ void loadSettings()throws Exception{
    java.security.KeyStore ks=java.security.KeyStore.getInstance("AndroidKeyStore");ks.load(null);
    if(!ks.containsAlias("mb21")){
     javax.crypto.KeyGenerator gen=javax.crypto.KeyGenerator.getInstance("AES","AndroidKeyStore");
@@ -122,11 +147,9 @@ public class Main extends Activity {
     endpoint=ServerAddress.normalize(saved);
     key=read("key","");session=read("session","");deviceId=read("id","");
    }
-   updates.restore(b);
-   launch(b);
-  }catch(Exception e){
+ }
+ void storageError(){
    login=true;new AlertDialog.Builder(this).setCancelable(false).setMessage("Não foi possível abrir o armazenamento seguro. Podes limpar os dados locais e voltar a entrar. A lista partilhada fica no servidor.").setPositiveButton("Limpar dados locais",(d,i)->{prefs.edit().clear().commit();try{java.security.KeyStore ks=java.security.KeyStore.getInstance("AndroidKeyStore");ks.load(null);ks.deleteEntry("mb21");}catch(Exception ignored){}finish();}).setNegativeButton("Fechar",(d,i)->finish()).show();
-  }
  }
  String endpoint="";
  int page=0;
@@ -221,6 +244,8 @@ public class Main extends Activity {
   LinearLayout files=card("Dados e cópias de segurança","Guarda uma cópia privada ou recupera artigos em falta.");
   action(files,"Exportar ou importar dados",false,v->filesMenu(admin));
   action(files,"Recuperar uma cópia",false,v->manage(admin,"backups",null,null));
+  LinearLayout categories=card("Categorias","Organiza os artigos da família por categoria.");
+  action(categories,"Gerir categorias",false,v->manage(admin,"categories",null,null));
   LinearLayout ai=card("Sugestões por IA","GroqCloud · Configuração da família");
   action(ai,"Configurar sugestões",false,v->manage(admin,"aiConfig",null,null));
   LinearLayout family=card("Segurança da família","Renovar o código não altera o código de administração.");
@@ -294,6 +319,28 @@ public class Main extends Activity {
    endpoint=candidate;aiEnabled=false;transferAdmin=null;session=deviceId=key="";past=false;current=new JSONArray();screen();
   }catch(Exception e){note("Não foi possível guardar a ligação. Fecha e volta a abrir a aplicação.");finish();}
  }
+ void categoryAdmin(String admin,JSONObject settings){
+  JSONArray labels=settings.optJSONArray("labels");
+  boolean automatic=settings.optBoolean("automatic");
+  LinearLayout c=box(true);pad(c,20,10);
+  EditText name=input("Nova categoria");name.setSingleLine();add(c,name,-1,52,0);
+  ScrollView scroll=new ScrollView(this);scroll.addView(c);
+  AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Categorias").setView(scroll).setNegativeButton("Fechar",null).show();
+  action(c,"Criar categoria",false,v->{
+   String value=name.getText().toString().trim();
+   if(value.isEmpty()||value.length()>40){name.setError("Indica um nome com até 40 caracteres.");return;}
+   dialog.dismiss();manage(admin,"categoryAdd",value,null);
+  });
+  add(c,label("Classificação automática",17,ink,true),-1,-2,18);
+  if(settings.optBoolean("configured")){
+   add(c,label("Quando ativa, envia à GroqCloud os nomes das categorias e dos artigos sem classificação da lista e do histórico. Pode ter custos.",14,gray,false),-1,-2,6);
+   action(c,automatic?"Desativar classificação por IA":"Ativar classificação por IA",false,v->{
+    dialog.dismiss();manage(admin,"categoryAuto",String.valueOf(!automatic),null);
+   });
+  }else add(c,label("Para usar a IA, configura primeiro a GroqCloud em Sugestões por IA.",14,gray,false),-1,-2,6);
+  add(c,label("Categorias disponíveis",17,ink,true),-1,-2,18);
+  for(int i=0;i<labels.length();i++)add(c,label(labels.optString(i),16,gray,false),-1,-2,8);
+ }
  void configureAI(String admin,String saved){
   LinearLayout c=box(true);pad(c,22,10);
   add(c,label("Ao pedir sugestões, a família envia à GroqCloud os nomes e a frequência dos artigos habituais em falta. Para alterar a configuração, introduz novamente a chave.",15,ink,false),-1,-2,0);
@@ -315,10 +362,13 @@ public class Main extends Activity {
   new Thread(()->{
    try{
     JSONObject data=new JSONObject().put("op",op).put("remove",remove).put("file",file).put("next",next);
+    if(op.equals("categoryAdd"))data=new JSONObject().put("op",op).put("name",remove);
+    if(op.equals("categoryAuto"))data=new JSONObject().put("op",op).put("enabled",Boolean.parseBoolean(remove));
     if(op.equals("aiSave"))data=new JSONObject().put("op",op).put("disable",remove==null).put("model",remove).put("apiKey",file);
     JSONArray result=call(data,"","",admin);
     runOnUiThread(()->{
      if(isDestroyed())return;busy=false;
+     if(op.startsWith("categor")){categoryAdmin(admin,result.optJSONObject(0));return;}
      if(op.equals("aiConfig")){configureAI(admin,result.optJSONObject(0).optString("model"));return;}
      if(op.equals("aiSave")){aiEnabled=false;note(remove==null?"Sugestões desativadas.":"Configuração guardada.");return;}
      if(op.equals("devices")){
@@ -339,6 +389,8 @@ public class Main extends Activity {
    }catch(Exception e){runOnUiThread(()->{
     if(isDestroyed())return;busy=false;
     if("HTTP403".equals(e.getMessage())){prefs.edit().remove("admin").apply();adminForm("Código inválido. Confirma o código deste servidor.");return;}
+    if(op.startsWith("categor")&&"HTTP400".equals(e.getMessage())){note("Verifica os dados e se o servidor tem a versão 2.8.");return;}
+    if(op.equals("categoryAdd")&&"HTTP409".equals(e.getMessage())){note("A categoria já existe ou atingiste o limite.");manage(admin,"categories",null,null);return;}
     if(op.startsWith("ai")&&"HTTP400".equals(e.getMessage())){note(op.equals("aiSave")?"Verifica o modelo e a chave.":"Atualiza o servidor para a versão 2.7.");return;}
     String error="HTTP429".equals(e.getMessage())?"Demasiadas tentativas. Aguarda 10 minutos.":"Não foi possível confirmar a operação. Verifica a ligação.";
     if(op.equals("devices")){
@@ -447,28 +499,78 @@ public class Main extends Activity {
  }
  void switchTab(boolean next){if(busy){note("Aguarda a sincronização.");return;}if(past!=next){past=next;screen();}else request(past?"history":"list",null);}
  void about(){
- AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle("MaravilhaBasket 2.14").setMessage("Desenvolvido por Rui Ribeiro\nGitHub · @ruialexrib").setPositiveButton("Fechar",null).setNeutralButton("GitHub",(d,i)->{try{startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://github.com/ruialexrib")));}catch(Exception e){note("github.com/ruialexrib");}});
+ AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle("MaravilhaBasket "+installedVersion()).setMessage("Desenvolvido por Rui Ribeiro\nGitHub · @ruialexrib").setPositiveButton("Fechar",null).setNeutralButton("GitHub",(d,i)->{try{startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://github.com/ruialexrib")));}catch(Exception e){note("github.com/ruialexrib");}});
  if(UpdatePolicy.APP.equals(getPackageName()))b.setNegativeButton("Verificar atualizações",(d,i)->updates.check(true));
  b.show();}
+ ArrayList<JSONObject> grouped(JSONArray data){
+  ArrayList<JSONObject> sorted=new ArrayList<>();
+  for(int i=0;i<data.length();i++)sorted.add(data.optJSONObject(i));
+  java.text.Collator order=java.text.Collator.getInstance(new Locale("pt","PT"));
+  sorted.sort((a,b)->{
+   int state=Integer.compare(a.optInt("done"),b.optInt("done"));
+   if(state!=0)return state;
+   String x=a.optString("category"),y=b.optString("category");
+   int other=Boolean.compare(x.equals("Outros"),y.equals("Outros"));
+   return other!=0?other:order.compare(x,y);
+  });
+  return sorted;
+ }
+ void addCategoryButton(LinearLayout row,JSONObject item,String trip){
+  if(!item.has("category"))return;
+  ImageButton tag=new ImageButton(this);
+  tag.setImageResource(getResources().getIdentifier("category","drawable",getPackageName()));
+  String hint="Alterar categoria de "+item.optString("name")+" · "+item.optString("category");
+  tag.setContentDescription(hint);tag.setTooltipText(hint);bg(tag,0xffe6f8f2);
+  tag.setOnClickListener(v->categoryPicker(item,trip));add(row,tag,48,48,3);
+ }
+ void categoryPicker(JSONObject item,String trip){
+  if(busy){note("Aguarda a sincronização.");return;}
+  busy=true;String token=session;
+  new Thread(()->{
+   try{
+    JSONArray labels=call(new JSONObject().put("op","categories"),"",token,"").getJSONObject(0).getJSONArray("labels");
+    String[] choices=new String[labels.length()];
+    for(int i=0;i<choices.length;i++)choices[i]=labels.getString(i);
+    runOnUiThread(()->{
+     if(isDestroyed())return;busy=false;
+     new AlertDialog.Builder(this).setTitle(item.optString("name")+" · Escolher categoria")
+      .setSingleChoiceItems(choices,Arrays.asList(choices).indexOf(item.optString("category")),(d,i)->{
+       if(busy){note("Aguarda a sincronização.");return;}
+       Map<String,Object> args=new HashMap<>();
+       args.put("id",item.optString("id"));args.put("name",item.optString("name"));args.put("category",choices[i]);
+       if(trip!=null)args.put("trip",trip);
+       d.dismiss();request("categorySet",args);
+      }).setNegativeButton("Cancelar",null).show();
+    });
+   }catch(Exception e){runOnUiThread(()->{
+    if(isDestroyed())return;busy=false;
+    if("HTTP403".equals(e.getMessage()))reset();else note("Não foi possível obter as categorias.");
+   });}
+  }).start();
+ }
  void showTrip(JSONObject trip,String date,JSONArray entries,int purchased){
   if(busy){note("A atualizar o histórico. Tenta novamente.");return;}
-  historyOffset=((ScrollView)list.getParent()).getScrollY();
+  if(page!=3)historyOffset=((ScrollView)list.getParent()).getScrollY();
   panel(3,"Detalhes da compra");
   int missing=entries.length()-purchased;
   LinearLayout overview=card(date,purchased+" de "+entries.length()+" comprados");
   status=label("",14,gray,false);add(overview,status,-1,-2,0);
   if(missing>0)action(overview,"Passar artigos em falta",false,v->choose(entries,false));
   if(entries.length()==0)add(overview,label("Compra sem artigos.",16,gray,false),-1,-2,4);
+  ArrayList<JSONObject> sorted=grouped(entries);
   for(int state=0;state<=1;state++){
    int count=state==0?missing:purchased;
    if(count==0)continue;
    String heading=state==0?"Em falta":"Comprados";
    LinearLayout body=card(heading+" · "+count,"");
-   for(int index=0;index<entries.length();index++){
-    JSONObject item=entries.optJSONObject(index);
+   String section="";
+   for(JSONObject item:sorted){
     if(item==null||item.optInt("done")!=state)continue;
+    String category=item.optString("category");
+    if(!section.equals(category)){section=category;add(body,label(category,15,0xff095842,true),-1,-2,12);}
+    LinearLayout row=box(false);row.setGravity(Gravity.CENTER_VERTICAL);add(body,row,-1,-2,4);
     TextView product=label(item.optString("name"),16,ink,false);
-    pad(product,0,9);add(body,product,-1,-2,0);View divider=new View(this);divider.setBackgroundColor(line);add(body,divider,-1,1,0);
+    pad(product,0,9);add(row,product,0,-2,0);addCategoryButton(row,item,trip.optString("id"));View divider=new View(this);divider.setBackgroundColor(line);add(body,divider,-1,1,0);
    }
   }
   action(column,"Eliminar compra do histórico",true,v->
@@ -532,12 +634,16 @@ public class Main extends Activity {
  remaining=left;
  if(data.length()==0)title.setText("Próxima compra");else remainingTitle(left);
  if(data.length()==0)add(list,label("Adiciona um artigo ou toca em Voz para ditar vários.",16,gray,false),-1,-2,22);
- for(int i=0;i<data.length();i++){
- JSONObject o=data.getJSONObject(i);boolean bought=o.getInt("done")==1;String id=o.getString("id");
- if(i==left)add(list,label("Comprados · "+n,16,gray,true),-1,-2,15);
+ ArrayList<JSONObject> sorted=grouped(data);
+ String section="";
+ for(int i=0;i<sorted.size();i++){
+ JSONObject o=sorted.get(i);boolean bought=o.getInt("done")==1;String id=o.getString("id");
+ if(i==left){section="";add(list,label("Comprados · "+n,16,gray,true),-1,-2,15);}
+ String category=o.optString("category");
+ if(!section.equals(category)){section=category;add(list,label(category,16,0xff095842,true),-1,-2,12);}
  CheckBox cb=new CheckBox(this);cb.setButtonTintList(android.content.res.ColorStateList.valueOf(bought?0xff13805f:gray));cb.setText(o.getString("name"));cb.setTextSize(17);cb.setTextColor(bought?gray:ink);cb.setChecked(bought);cb.setMinHeight(dp(56));bg(cb,white);pad(cb,10,9);if(bought)cb.setPaintFlags(cb.getPaintFlags()|16);
  cb.setOnClickListener(v->mark(cb,id));LinearLayout itemRow=box(false);bg(itemRow,white);bg(cb,0);
- add(itemRow,cb,0,-2,0);
+ add(itemRow,cb,0,-2,0);addCategoryButton(itemRow,o,null);
  String itemName=o.getString("name");
  Button remove=btn("Retirar",0,v->{
   new AlertDialog.Builder(this).setTitle("Retirar «"+itemName+"»?").setMessage("O artigo vai sair da lista atual de toda a família. O histórico mantém-se.").setNegativeButton("Cancelar",null).setPositiveButton("Retirar",(dialog,which)->{
@@ -787,12 +893,26 @@ public class Main extends Activity {
     if(op.equals("suggest")){
      runOnUiThread(()->{if(isDestroyed())return;busy=false;if(page==0&&!past&&!login)suggestions(data);});return;
     }
-    String cache=op.equals("history")||op.equals("removeTrip")?"history":"list";
+    boolean tripEdit=op.equals("categorySet")&&payload.has("trip");
+    String cache=tripEdit||op.equals("history")||op.equals("removeTrip")?"history":"list";
     if(!op.equals("logout")&&!read(cache,"").equals(data.toString()))prefs.edit().putString(cache,seal(cache,data.toString())).apply();
     runOnUiThread(()->{
      if(isDestroyed())return;busy=false;
      acceptsChecks=false;
      if(op.equals("logout")){reset();return;}
+     if(tripEdit){
+      try{
+       for(int i=0;i<data.length();i++){
+        JSONObject trip=data.getJSONObject(i);
+        if(!trip.getString("id").equals(payload.optString("trip")))continue;
+        JSONArray entries=new JSONArray(trip.getString("contents"));int purchased=0;
+        for(int j=0;j<entries.length();j++)purchased+=entries.getJSONObject(j).getInt("done");
+        String date=new java.text.SimpleDateFormat("dd MMM yyyy · HH:mm",new Locale("pt","PT")).format(new Date(trip.getLong("stamp")));
+        showTrip(trip,date,entries,purchased);return;
+       }
+      }catch(Exception ignored){}
+      screen();return;
+     }
      if(op.equals("removeTrip")){screen(false);note("Compra eliminada do histórico.");return;}
      if(login){screen();return;}
      if(op.equals("list")&&!past&&aiButton!=null)aiButton.setVisibility(aiEnabled?View.VISIBLE:View.GONE);
@@ -817,6 +937,7 @@ public class Main extends Activity {
       request("list",null);return;
      }
     }
+    if(op.equals("categorySet")&&"HTTP409".equals(e.getMessage())){note("O artigo já não está disponível.");screen();return;}
     if(op.equals("removeTrip")&&!"HTTP403".equals(e.getMessage())){
      if("HTTP409".equals(e.getMessage())){note("A compra já não está disponível. A atualizar o histórico.");screen();return;}
      String message="HTTP400".equals(e.getMessage())?"O servidor precisa da versão 2.6 para eliminar compras.":"Eliminação por confirmar. Volta ao histórico para verificar.";

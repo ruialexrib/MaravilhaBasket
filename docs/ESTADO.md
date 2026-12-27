@@ -1,5 +1,15 @@
 # Project status
 
+## Android 2.15 (17)
+
+The launch screen reads the installed version, displays indeterminate progress during secure settings loading and starts the update check before opening the list. Slow network checks continue in the background. Update prompts wait for the main screen.
+
+### Shopping categories
+
+Back up D1 and retain the current Worker before deploying 2.8 with the existing DB binding and both verifiers. Deploy the app second. Existing clients ignore the category field. Roll back to 2.7 to hide grouping. New mb_categories and mb_products tables store custom labels and shared product mappings separately from purchases. Existing JSON and Excel exports do not include category settings or mappings. The administrator can enable background classification separately from suggestions. Without it, manual assignment still works.
+
+Docker debug build, isolated SQLite tests with mocked Groq and disposable private Worker generation passed. Coverage includes access control, fallback, duplicate labels, historical edits and delayed AI responses after a manual choice. The signed 2.15 APK updated 2.14 on an API 33 emulator and reached connection setup. Category UI, live Groq classification and deployed D1 remain unverified. Check long labels, small screens and multi-device refresh before release.
+
 ## Android 2.14 (16)
 
 Checkboxes, strike-through and the remaining count now update immediately. Serial writes coalesce pending changes per item and defer regrouping until the queue drains. Failed writes discard unconfirmed pending edits and trigger a refresh. The queue is in memory only. Docker debug tests passed and a temporary Java harness with simulated controls verified rapid taps, repeated toggles and a pending refresh. Real network and activity recreation checks remain pending.

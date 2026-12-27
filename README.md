@@ -6,7 +6,7 @@
 
 ### One shopping list for the whole family.
 
-![Version 2.14](https://img.shields.io/badge/version-2.14-111b2e)
+![Version 2.15](https://img.shields.io/badge/version-2.15-111b2e)
 ![Android 8 or later](https://img.shields.io/badge/Android-8%2B-16835f?logo=android&logoColor=white)
 
 [![Android](https://github.com/ruialexrib/MaravilhaBasket/actions/workflows/android.yml/badge.svg)](https://github.com/ruialexrib/MaravilhaBasket/actions/workflows/android.yml)
@@ -52,7 +52,7 @@ One person sets this up once per family. The Worker runs the API and D1 stores t
    node servidor/preparar.mjs
    ```
 
-5. **Deploy the API.** Open the private folder printed by the command. In the Worker's **Edit code** screen, replace the sample code with the contents of the generated `Worker.js` and select **Deploy**. Open the Worker's HTTPS URL in a browser and check for `MaravilhaBasket 2.7 | D1 OK`.
+5. **Deploy the API.** Open the private folder printed by the command. In the Worker's **Edit code** screen, replace the sample code with the contents of the generated `Worker.js` and select **Deploy**. Open the Worker's HTTPS URL in a browser and check for `MaravilhaBasket 2.8 | D1 OK`.
 6. **Connect the family.** Share the Worker URL and the code in `Family.txt` privately with family members. Keep `Administrator.txt` for the administrator. Never commit any of the three generated files. Follow [Get started](#get-started) on each phone.
 
 [Server setup and security](docs/SETUP.md) · [Backups and recovery](docs/SETUP.md#export-and-recovery) · [Build with Docker](docs/COMPILAR.md)
@@ -62,3 +62,9 @@ One person sets this up once per family. The Worker runs the API and D1 stores t
 With Worker 2.7, open **Administração → Configurar sugestões** and enter a Groq chat model ID supporting JSON object mode and your API key. Saving checks the format. The first suggestion request with eligible items tests the credentials. Use **Desativar** to remove the settings.
 
 On **Lista atual**, select **Sugestões por IA**. Once confirmed, up to 30 product names and purchase counts go to Groq for ranking. Only purchases from at least two of the last ten trips qualify. Items already listed are excluded. Select the items you want and tap **Guardar**. Groq usage may incur charges.
+
+## Shopping categories
+
+Worker 2.8 and the updated app group items by category within each purchase status. Tap the tag beside an item in the current list or a past trip to change its category for the whole family. Matching names share a category across trips, ignoring case, accents and extra whitespace.
+
+Open **Administração → Gerir categorias** to add categories or opt into automatic classification after configuring GroqCloud. This sends category labels and up to 20 unclassified product names per minute from the list or history to Groq. Results appear on refresh. Unclassified items stay in **Outros**. Manual choices always take priority.

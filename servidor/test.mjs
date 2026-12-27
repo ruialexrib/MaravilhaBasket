@@ -11,7 +11,7 @@ const digest=value=>createHash('sha256').update(value).digest('hex')
 const mock=readFileSync('worker/index.js','utf8').replace('api.groq.com','groq.example.org')
 const api=(await import('data:text/javascript;base64,'+Buffer.from(mock).toString('base64'))).default
 const root={'X-Admin':admin},dev={'X-Device':token},fam={'X-Cesto':key}
-async function req(op,fields={},status=200,headers=fam){const r=new Request('https://example.org/lista',{method:'POST',headers,body:JSON.stringify({op,id:crypto.randomUUID(),...fields})});let a=await api.fetch(r,{DB,INITIAL_HASH:digest(key),ADMIN_HASH:digest(admin)});assert.equal(a.status,status,op+' '+a.status+' expected '+status);if(status===200)return a.json()}
+async function req(op,fields={},status=200,headers=fam,ctx){const r=new Request('https://example.org/lista',{method:'POST',headers,body:JSON.stringify({op,id:crypto.randomUUID(),...fields})});let a=await api.fetch(r,{DB,INITIAL_HASH:digest(key),ADMIN_HASH:digest(admin)},ctx);assert.equal(a.status,status,op+' '+a.status+' expected '+status);if(status===200)return a.json()}
 try{
 await req('history',{},403,{})
 await req('devices',{},400)
@@ -51,7 +51,61 @@ await req('enroll',{id,secret:token,name:'Test'})
   now+=16000
   globalThis.fetch=async()=>new Response(null,{status:401})
   await req('suggest',{},502,dev)
+  await req('categories',{},403)
+  await req('categoryAdd',{name:'Garden'},403,dev)
+  await req('categoryAdd',{name:'  '},400,root)
+  await req('categoryAdd',{name:'bebidas'},409,root)
+  await req('categoryAdd',{name:'Garden'},200,root)
+  await req('categoryAdd',{name:' Gárden '},409,root)
+  const [options]=await req('categories',{},200,dev)
+  assert.ok(options.labels.includes('Garden')&&options.labels.includes('Outros')&&!options.automatic)
+  await req('categoryAuto',{enabled:true},403,dev)
+  await req('categoryAuto',{enabled:true},200,root)
+  let job
+  const ctx={waitUntil(task){job=task}}
+  const fallback=await req('list',{},200,dev,ctx)
+  await job
+  assert.ok(fallback.every(x=>x.category==='Outros'))
+  now+=61000
+  globalThis.fetch=async(url,options)=>{
+   const payload=JSON.parse(JSON.parse(options.body).messages[1].content)
+   assert.deepEqual(payload.products,['Milk','CAFE'])
+   return Response.json({choices:[{message:{content:JSON.stringify({indices:[4,8]})}}]})
+  }
+  await req('list',{},200,dev,ctx)
+  await job
+  const classified=await req('list',{},200,dev)
+  assert.deepEqual(classified.map(x=>x.category),['Lacticínios e ovos','Bebidas'])
+  const edit={...classified[0],category:'Garden'}
+  await req('categorySet',edit,403)
+  await req('categorySet',{...edit,category:'Fake'},400,dev)
+  await req('categorySet',{...edit,name:'Changed'},409,dev)
+  await req('categorySet',edit,200,dev)
+  const trip=(await req('history',{},200,dev))[0]
+  const milk=JSON.parse(trip.contents).find(x=>x.name==='Milk')
+  assert.equal(milk.category,'Garden')
+  await req('categorySet',{...milk,trip:trip.id,category:'Outros'},200,dev)
+  assert.equal((await req('list',{},200,dev))[0].category,'Outros')
+  now+=61000
+  const [newItem]=await req('add',{name:'Plant'},200,dev)
+  let resume,started
+  const pending=new Promise(resolve=>{resume=resolve})
+  const called=new Promise(resolve=>{started=resolve})
+  globalThis.fetch=async()=>{
+   started()
+   await pending
+   return Response.json({choices:[{message:{content:JSON.stringify({indices:[0]})}}]})
+  }
+  await req('list',{},200,dev,ctx)
+  await Promise.race([called,job.then(()=>assert.fail('Classification did not start'))])
+  await req('categorySet',{...newItem,category:'Garden'},200,dev)
+  resume()
+  await job
+  assert.equal((await req('list',{},200,dev))[0].category,'Garden')
   await req('aiSave',{disable:true},200,root)
+  assert.equal((await req('categories',{},200,dev))[0].automatic,false)
+  await req('categoryAuto',{enabled:true},400,root)
+  assert.equal((await req('categorySet',{...newItem,category:'Casa'},200,dev))[0].category,'Casa')
   assert.equal(await enabled(),null)
   await req('suggest',{},409,dev)
  }finally{
@@ -87,7 +141,7 @@ assert.equal((await req('list')).length,3)
 assert.deepEqual(await req('history'),before)
 await req('export',{},400,dev)
 await req('import',{},400,fam)
-for(let i=0;i<55;i++)db.prepare('INSERT INTO trips VALUES(?,?,?)').run(crypto.randomUUID(),i,JSON.stringify(a))
+for(let i=0;i<55;i++)db.prepare('INSERT INTO trips VALUES(?,?,?)').run(crypto.randomUUID(),i,JSON.stringify(a.map(({id,name,done})=>({id,name,done}))))
 const [data]=await req('export',{},200,root)
 assert.equal(data.trips.length,56)
 assert.equal(data.items.length,3)
