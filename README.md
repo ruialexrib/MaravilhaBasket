@@ -6,7 +6,7 @@
 
 ### A shared family shopping list with optional AI suggestions.
 
-![Version 2.16](https://img.shields.io/badge/version-2.16-111b2e)
+[![Version 2.16](docs/assets/version.svg)](https://github.com/ruialexrib/MaravilhaBasket/releases/tag/v2.16)
 ![Android 8 or later](https://img.shields.io/badge/Android-8%2B-16835f?logo=android&logoColor=white)
 
 [![Android](https://github.com/ruialexrib/MaravilhaBasket/actions/workflows/android.yml/badge.svg)](https://github.com/ruialexrib/MaravilhaBasket/actions/workflows/android.yml)
@@ -22,11 +22,11 @@ Developed by [Rui Ribeiro](https://github.com/ruialexrib)
 
 Type or dictate items in European Portuguese, share the list with your family and tick things off as you shop. GroqCloud can suggest groceries you often buy and group them by category. Both features are optional.
 
-## AI suggestions and categories
-
-<img src="docs/assets/maravilhabasket-tour.gif" width="912" alt="Tap IA, approve the request, select milk and eggs, then change the category for coffee.">
+<img src="docs/assets/maravilhabasket-tour.gif" width="912" alt="Android 2.16 walkthrough from AI suggestions and category changes to checking off purchases, carrying coffee over and reviewing the trip in history.">
 
 *Android 2.16 demo with sample groceries and simulated AI responses.*
+
+## AI suggestions and categories
 
 **Suggestions.** Tap **IA** next to **Voz** and confirm the request. Items qualify if you bought them on at least two of the last ten trips and they are missing from the current list. Choose what you need and tap **Guardar**. Only selected items are added.
 
@@ -49,9 +49,9 @@ Groq usage may incur charges. Use **Desativar** in the suggestions settings to r
 
 ## Shopping and history
 
-<img src="docs/assets/shopping-history.gif" width="912" alt="Tick off purchases, carry coffee over to the next list and review the completed trip in Histórico.">
-
 Use **Ordenar** to toggle category grouping or sort by date. Hold an item name and drag it within its group to save a custom order for that basket on your phone. Carried items keep their original addition date.
+
+Tap **Concluir compra** to carry missed items over to the next list. Open **Histórico** to review past trips.
 
 You can read the last saved list offline. Changes require a connection. Administrators can export to Excel or back up purchases as JSON.
 

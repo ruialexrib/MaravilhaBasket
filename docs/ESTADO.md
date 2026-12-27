@@ -1,5 +1,9 @@
 # Project status
 
+## Single Android 2.16 walkthrough
+
+Combined the two 2.16 emulator sequences into one eight-step README tour with simulated AI responses. Verified all 94 frames, continuous numbering and looping. The local version badge links to the release. Documentation only.
+
 ## README AI walkthroughs
 
 Updated the English README and captured two looping Android 2.16 demos on an isolated emulator with synthetic groceries, simulated Groq responses and no network permission. Verified local links and decoded all GIF frames. Documentation only. No app, Worker or database changes.
