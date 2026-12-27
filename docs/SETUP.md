@@ -10,9 +10,9 @@ Install Docker Desktop or Docker Engine with Compose v2. From the project root, 
 docker compose run --rm --build debug
 ```
 
-This runs the tests and generates a debug APK and its SHA-256 checksum. Install `build/MaravilhaBasket-2.10-debug.apk` on your phone. It can coexist with the release app.
+This runs the tests and generates a debug APK and its SHA-256 checksum. Install `build/MaravilhaBasket-2.11-debug.apk` on your phone. It can coexist with the release app.
 
-The default endpoint is deliberately invalid. If you already have your family's Worker URL and access code, skip to step 3.
+The APK contains no family server address. If you already have your family's Worker URL and access code, skip to step 3.
 
 ### 2. Set up a new family server
 
@@ -35,10 +35,24 @@ The default endpoint is deliberately invalid. If you already have your family's 
 1. Create a Worker and a D1 database. In `servidor/`, copy `wrangler.example.toml` to `wrangler.toml` and enter your resource names and IDs. The Worker creates its tables on first use.
 2. Generate independent codes with `openssl rand -hex 12` for the family and `openssl rand -hex 24` for the administrator. Store them in a password manager.
 3. Hash each lowercase hexadecimal code with SHA-256 without a trailing newline. In a private Bash terminal, use `read -rs CODE; printf %s "$CODE" | sha256sum; unset CODE`. Set `INITIAL_HASH` and `ADMIN_HASH` to the respective 64-character digests.
-4. Deploy the generic Worker with the `DB` binding. You can set `ENDPOINT` at build time or configure the server in the app. New databases start empty.
+4. Deploy the generic Worker with the `DB` binding. Configure the server on each phone. New databases start empty.
 5. Run `node test.mjs` from `servidor/` with Node.js 24. Tests use synthetic credentials and in-memory SQLite.
 
 </details>
+
+## App updates
+
+Install 2.11 manually over earlier releases. A connection saved explicitly on the phone remains available. If the previous version relied on a built-in address, configure the server and sign in again. Save the address and codes privately before upgrading. No old credentials go to a newly configured host.
+
+On launch the release app checks the latest public GitHub release without credentials. A private repository, a network failure or a rate limit leaves the app usable. Retry in **Sobre → Verificar atualizações**. Debug builds skip the updater.
+
+Publish a stable tag such as `v2.12` with a single `MaravilhaBasket-2.12-release.apk` and the SHA-256 in the release notes. The app asks before downloading, verifies the GitHub asset digest, package name, newer version and matching signer, then hands off to Android. Allow installation from this source when prompted and confirm the system installer. Declining leaves the current app installed.
+
+## Shopping history
+
+**Histórico → Detalhes** opens a full page. Use the back arrow to return or carry missing items forward. **Eliminar compra do histórico** asks for confirmation before removing one trip for everyone. The current list and backups remain unchanged. Restoring an older backup can bring the record back.
+
+Worker 2.6 adds `removeTrip` for enrolled devices with active sessions. A family code alone is insufficient. Supply `id`, the original `stamp` and `confirm: true`. The response contains the refreshed 50 most recent trips. A stale record returns HTTP 409. Test the Worker first and preserve the existing secrets and DB binding during deployment. Older Workers still support history viewing but reject deletion. Rolling back disables deletion and does not restore deleted rows.
 
 ## Voice input
 
@@ -57,7 +71,7 @@ Exports include all trips subject to device and service memory limits. Automatic
 
 ## Security
 
-The family code grants access to the shared list. The administrator code grants access to full history, session management and imports. Keep keys, passwords, private configurations and exports out of Git. The server URL embedded in the APK is visible.
+The family code grants access to the shared list. The administrator code grants access to full history, session management and imports. Keep keys, passwords, private configurations and exports out of Git. Share the server URL privately and verify its domain on each device.
 
 With a secure screen lock, the app encrypts the administrator code using AES-GCM and an Android Keystore key. Android asks you to verify your identity before reusing it. Without a secure lock, enter the code each time. Close the panel before handing someone your phone. To remove the saved code, choose **Esquecer código de administração** (Forget administrator code).
 

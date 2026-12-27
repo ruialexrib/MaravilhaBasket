@@ -5,7 +5,7 @@ import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 
-from check_apk import ANDROID, check_manifest, check_release
+from check_apk import ANDROID, check_manifest, check_release, check_endpoints
 from check_repository import check
 
 
@@ -22,6 +22,11 @@ class PolicyTests(unittest.TestCase):
     def test_manifest(self):
         root = ET.parse("android/AndroidManifest.xml").getroot()
         check_manifest(root, False)
+        receiver = root.find("application/receiver")
+        receiver.set(ANDROID + "exported", "true")
+        with self.assertRaises(SystemExit):
+            check_manifest(root, False)
+        receiver.set(ANDROID + "exported", "false")
         for flag in ("allowBackup", "usesCleartextTraffic", "debuggable"):
             app = root.find("application")
             app.set(ANDROID + flag, "true")
@@ -31,6 +36,13 @@ class PolicyTests(unittest.TestCase):
         ET.SubElement(root, "uses-permission", {ANDROID + "name": "unexpected"})
         with self.assertRaises(SystemExit):
             check_manifest(root, False)
+
+    def test_endpoint_privacy(self):
+        check_endpoints(b"https://api.github.com/repos/example")
+        for address in ("https://example.org/lista", "sample." + "workers.dev"):
+            for encoding in ("utf-8", "utf-16le"):
+                with self.assertRaises(SystemExit):
+                    check_endpoints(address.encode(encoding))
 
     def test_release(self):
         with tempfile.TemporaryDirectory() as folder:

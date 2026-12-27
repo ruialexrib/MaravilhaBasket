@@ -2,10 +2,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 : "${ANDROID_HOME:?Set the Android SDK directory}"
-: "${ENDPOINT:?Set the HTTPS URL ending in /lista}"
 : "${KEYSTORE:?Set the signing keystore path}"
 : "${PASS:?Set the signing password}"
-[[ "$ENDPOINT" =~ ^https://[a-zA-Z0-9.-]+/lista$ ]] || exit 2
 export PASS
 B="$ANDROID_HOME/build-tools/35.0.0"
 A="$ANDROID_HOME/platforms/android-35/android.jar"
@@ -18,8 +16,7 @@ work=$(mktemp -d "$PWD/build/session.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 export TMPDIR="$work"
 mkdir "$work/classes"
-printf 'package pt.ruialexrib.maravilhabasket; final class BuildConfig { static final String ENDPOINT="%s"; }\n' "$ENDPOINT" > "$work/BuildConfig.java"
-java com.sun.tools.javac.Main -encoding UTF-8 -source 8 -target 8 -bootclasspath "$A:$B/core-lambda-stubs.jar" -d "$work/classes" android/*.java "$work/BuildConfig.java"
+java com.sun.tools.javac.Main -encoding UTF-8 -source 8 -target 8 -bootclasspath "$A:$B/core-lambda-stubs.jar" -d "$work/classes" android/*.java
 "$B/d8" --min-api 26 --lib "$A" --output "$work" "$work"/classes/pt/ruialexrib/maravilhabasket/*.class
 manifest=android/AndroidManifest.xml
 if [[ "$mode" == debug ]]; then

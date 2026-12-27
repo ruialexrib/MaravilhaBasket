@@ -27,7 +27,7 @@ Native Android family shopping app by Rui Ribeiro (@ruialexrib). Keep the Androi
 ## Boundaries
 
 - Keep Java, direct Android SDK compilation, the ES module Worker and D1. R2 is unnecessary. Preserve the release package ID and signing certificate across updates.
-- Use synthetic data for tests. Never print environments, codes, request bodies, exports or private responses. Exclude local configuration and secrets from Git and images. The APK endpoint is visible.
+- Use synthetic data for tests. Never print environments, codes, request bodies, exports or private responses. Exclude local configuration and secrets from Git and images. Never embed the family endpoint in an APK or commit it to Git.
 - Use a test D1 database for integration checks. Deployment, migration, code rotation, session revocation and production writes require a request covering the action.
 - Exclude APKs, keys, data and customised Workers from commits. Prepare signed releases only on request.
 - Report changes, commands and results, data impact, any required Worker update and remaining checks.

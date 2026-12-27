@@ -1,0 +1,42 @@
+package pt.ruialexrib.maravilhabasket;
+
+import java.io.*;
+import java.net.URI;
+
+public class UpdatePolicyTest {
+ static final String HASH="sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+ static UpdatePolicy build(String tag,String filename,long size)throws IOException{
+  return new UpdatePolicy(tag,filename,1,size,HASH);
+ }
+ interface Attempt {void run()throws Exception;}
+ static void reject(Attempt attempt)throws Exception{
+  try{attempt.run();throw new AssertionError("Expected rejection");}catch(IOException expected){}
+ }
+ static void require(boolean ok){if(!ok)throw new AssertionError();}
+ static void download(UpdatePolicy p,String data)throws Exception{
+  p.download(new ByteArrayInputStream(data.getBytes("UTF-8")),new ByteArrayOutputStream());
+ }
+ public static void main(String[] args)throws Exception{
+  String name="MaravilhaBasket-2.10-release.apk";
+  UpdatePolicy p=build("v2.10",name,3);
+  require(p.newerThan("2.9"));
+  require(!p.newerThan("2.10.0")&&!p.newerThan("2.11")&&!p.newerThan("3.0"));
+  require(build("v2.10.1","MaravilhaBasket-2.10.1-release.apk",3).newerThan("2.10"));
+  reject(()->build("v2.10-beta",name,3));
+  reject(()->build("v2.10","app-debug.apk",3));
+  reject(()->build("v2.11",name,3));
+  reject(()->build("v2.10",name,UpdatePolicy.LIMIT+1));
+  reject(()->new UpdatePolicy("v2.10",name,0,3,HASH));
+  reject(()->new UpdatePolicy("v2.10",name,1,3,""));
+  download(p,"abc");
+  reject(()->download(p,"abd"));
+  reject(()->download(p,"ab"));
+  reject(()->download(p,"abcd"));
+  String host="release-assets.githubusercontent.com";
+  require(UpdatePolicy.allowedRedirect(URI.create("https"+"://"+host+"/file")));
+  for(String url:new String[]{"http"+"://"+host,"https"+"://"+host+".example.org",
+    "https"+"://user@"+host,"https"+"://"+host+":8443","/local"})
+   require(!UpdatePolicy.allowedRedirect(URI.create(url)));
+  System.out.println("Update policy checks passed");
+ }
+}

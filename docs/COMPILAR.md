@@ -14,7 +14,7 @@ The build runs tests, compiles Java, creates DEX files, packages resources, alig
 
 **MaravilhaBasket Teste** can coexist with the family installation. Docker stores the local test certificate in the `debug-key` volume. Running `docker compose down -v` deletes that certificate. Actions uses a different debug key, so installing its APK may require removing the earlier debug app.
 
-The default `https://exemplo.invalid/lista` endpoint deliberately has no service. Choose **Configurar ligação** (Set up connection) or set `DEBUG_ENDPOINT` in `.env` to a test Worker. Use synthetic data only.
+Both builds start without a server address. Choose **Configurar ligação** (Set up connection) and enter the test server address on the device. Use synthetic data only.
 
 For tests alone, run `docker compose run --rm --build test`.
 
@@ -22,8 +22,8 @@ For tests alone, run `docker compose run --rm --build test`.
 
 1. Keep the original `MaravilhaBasket.p12` and password file private and outside the project. Store the password on a single UTF-8 line without a BOM. An update requires the original signing key.
 2. Copy `.env.example` to `.env` using `Copy-Item .env.example .env` in PowerShell or `cp .env.example .env` in Bash. Preserve any configured file.
-3. Set `ENDPOINT` to the real HTTPS URL ending in `/lista`. Set `KEYSTORE_FILE` and `PASSWORD_FILE` to absolute paths. Use single quotes for spaces and forward slashes on Windows, e.g. `'C:/Private Keys/MaravilhaBasket.p12'`. Keep the password out of `.env`.
-4. Increment `versionCode` and update `versionName` in the manifest and the **Sobre** (About) text. Rebuilding 2.9 alone does not create a newer release.
+3. Set `KEYSTORE_FILE` and `PASSWORD_FILE` to absolute paths. Use single quotes for spaces and forward slashes on Windows, e.g. `'C:/Private Keys/MaravilhaBasket.p12'`. Keep the password out of `.env`.
+4. Increment `versionCode` and update `versionName` in the manifest and the **Sobre** (About) text. Rebuilding 2.11 alone does not create a newer release.
 5. Validate and build with the commands below.
 
 ```sh
@@ -31,7 +31,7 @@ docker compose -f compose.yaml -f compose.release.yaml config -q
 docker compose -f compose.yaml -f compose.release.yaml run --rm --build release
 ```
 
-Only the release service mounts private files under `/run/secrets`. The build context and image exclude them. Review the code before granting access to keys. The signing process reads the password in the container. The endpoint remains visible in the APK. Compare the certificate SHA-256 fingerprint from `apksigner` with a trusted previous release. The APK checksum identifies the file itself.
+Only the release service mounts private files under `/run/secrets`. The build context and image exclude them. Review the code before granting access to keys. The signing process reads the password in the container. The build does not accept a family endpoint. Verify the signed APK before distribution. Compare the certificate SHA-256 fingerprint from `apksigner` with a trusted previous release. The APK checksum identifies the file itself.
 
 ## Continuous integration
 

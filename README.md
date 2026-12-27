@@ -6,7 +6,7 @@
 
 ### One shopping list for the whole family.
 
-![Version 2.10](https://img.shields.io/badge/version-2.10-111b2e)
+![Version 2.11](https://img.shields.io/badge/version-2.11-111b2e)
 ![Android 8 or later](https://img.shields.io/badge/Android-8%2B-16835f?logo=android&logoColor=white)
 
 [![Android](https://github.com/ruialexrib/MaravilhaBasket/actions/workflows/android.yml/badge.svg)](https://github.com/ruialexrib/MaravilhaBasket/actions/workflows/android.yml)
@@ -24,11 +24,11 @@ MaravilhaBasket is a shared shopping list for Android. Add items from home while
 
 - Type or dictate items in European Portuguese.
 - Read the last saved list offline. Changes require a connection.
-- Review your last 50 trips, export to Excel or back up your data as JSON.
+- Open each trip on its own page, export to Excel or back up your data as JSON.
 
 ## Get started
 
-1. Install the APK from the private GitHub release.
+1. Install the APK from GitHub Releases. Starting with 2.11, the app checks for public updates at launch and asks before downloading.
 2. Open **Configurar ligação** (Set up connection), verify your family's server address and save it.
 3. Sign in with your family code.
 

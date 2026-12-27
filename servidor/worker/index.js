@@ -10,7 +10,7 @@ export default {async fetch(r,{DB,INITIAL_HASH:initial,ADMIN_HASH:owner}){
  if(!DB)return new Response('Bind the D1 database as DB',{status:503})
  if(![initial,owner].every(x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x))||initial===owner)return fail(503)
  if(new URL(r.url).pathname!='/lista'){
-  try{await DB.prepare('SELECT 1').all();return new Response('MaravilhaBasket 2.5 | D1 OK',{headers:{'Cache-Control':'no-store'}})}
+  try{await DB.prepare('SELECT 1').all();return new Response('MaravilhaBasket 2.6 | D1 OK',{headers:{'Cache-Control':'no-store'}})}
   catch{return fail(503)}
  }
  if(r.method!=='POST')return fail(405)
@@ -119,7 +119,7 @@ export default {async fetch(r,{DB,INITIAL_HASH:initial,ADMIN_HASH:owner}){
   }
   return fail(400)
  }
- if(!['enroll','logout','list','history','add','many','check','finish','clear','delete','removeItem'].includes(op))return fail(400)
+ if(!['enroll','logout','list','history','add','many','check','finish','clear','delete','removeItem','removeTrip'].includes(op))return fail(400)
  if(op==='enroll'){
   if(device||typeof body.secret!=='string'||!/^[a-f0-9]{64}$/.test(body.secret)||!valid(name)||!uuid(id))return fail(400)
   const result=await q("INSERT INTO mb_devices SELECT ?,?,?,? WHERE COALESCE((SELECT v FROM mb_config WHERE k='family'),?)=?",id,await hash(body.secret),name,now,initial,family).run()
@@ -145,7 +145,17 @@ export default {async fetch(r,{DB,INITIAL_HASH:initial,ADMIN_HASH:owner}){
   try{await backup('day'+day%30);await q("INSERT OR REPLACE INTO mb_config VALUES('day',?)",String(day)).run()}
   catch{console.error('Daily backup failed')}
  }
- if(op==='history')return reply(await rows('SELECT * FROM trips ORDER BY stamp DESC LIMIT 50'))
+ const recent='SELECT * FROM trips ORDER BY stamp DESC LIMIT 50'
+ if(op==='history')return reply(await rows(recent))
+ if(op==='removeTrip'){
+  if(!device)return fail(403)
+  if(body.confirm!==true||!uuid(id)||!Number.isSafeInteger(body.stamp)||body.stamp<0)return fail(400)
+  const [removed,history]=await DB.batch([
+   q('DELETE FROM trips WHERE id=? AND stamp=? AND EXISTS (SELECT 1 FROM mb_devices WHERE id=? AND secret=? AND '+active+')',
+     id,body.stamp,device.id,await hash(token),cutoff),
+   q(recent)])
+  return removed.meta.changes===1?reply(history.results):fail(409)
+ }
  if(op==='delete'||op==='clear')return fail(403)
  if(op==='check'&&typeof done!=='boolean')return fail(400)
  if(op==='finish'){

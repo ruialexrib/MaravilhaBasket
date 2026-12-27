@@ -1,5 +1,11 @@
 # Project status
 
+## Android 2.11 (13) and Worker 2.6 source
+
+Both APK variants omit server configuration. Configure the family connection on the phone. The release app checks public GitHub Releases on launch and verifies the download and signer before asking Android to install it. The initial upgrade from 2.10 is manual. The 2.10 APK asset was backed up privately and removed from GitHub.
+
+History details now use a dedicated screen. Confirmed deletion for active devices requires the new Worker. See docs/SETUP.md for rollout and rollback. Production Worker and D1 remain unchanged. Docker test and debug passed with synthetic update and history cases. The Python policy tests cover endpoint privacy and the private installer receiver. Device installation, permission prompts, rotation, offline use and deletion against a test D1 remain to be verified.
+
 ## Security automation
 
 GitHub Actions uses read-only repository permissions and pinned actions. Dependabot checks Docker and Actions weekly. Security scans Git history with Gitleaks, checks tracked paths and synthetic test hosts, runs actionlint and applies local Semgrep rules to Java and JavaScript. Docker security publishes a seven-day CycloneDX inventory of the build image, reports HIGH and CRITICAL findings and fails on fixable CRITICAL findings. Review pinned scanner images manually.
@@ -30,7 +36,7 @@ SQLite tests cover concurrent requests, expiry and recovery above 2 MB. The debu
 
 The original public release is 2.9, code 11, minimum API 26 and target 35. The initial infrastructure work added Docker, GitHub Actions and Codex guides. Verify the manifest, recent history and deployment independently.
 
-- Native Java without Gradle. Main handles screens and synchronisation, ServerAddress normalises endpoints, Workbook writes XLSX and the build generates BuildConfig.
+- Native Java without Gradle. Main handles screens and synchronisation, ServerAddress normalises endpoints, Workbook writes XLSX and server addresses are configured only on the device.
 - Preserve the Denarius-inspired navy header, green accents, light cards and two-second opening credits for Rui Ribeiro. Sobre shows version, author and GitHub only.
 - Checking and removing an item are separate operations. Removal requires confirmation and removeItem support introduced in Worker 2.5. Open Detalhes to see historical items and return missing items to the list.
 - Voice preferences persist. Users can save or forget the administrator code. Switching servers requires signing in again. Offline access is read-only with no queued edits.

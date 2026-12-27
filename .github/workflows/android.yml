@@ -16,7 +16,7 @@ jobs:
       - name: Validate configuration
         run: |
           docker compose config -q
-          ENDPOINT=https://example.org/lista KEYSTORE_FILE=/tmp/dummy.p12 PASSWORD_FILE=/tmp/dummy.txt docker compose -f compose.yaml -f compose.release.yaml config -q
+          KEYSTORE_FILE=/tmp/dummy.p12 PASSWORD_FILE=/tmp/dummy.txt docker compose -f compose.yaml -f compose.release.yaml config -q
           for skill in android worker dados build; do test -s ".agents/skills/basket-$skill/SKILL.md"; done
       - name: Test and build without production credentials
         run: docker compose run --rm --build debug

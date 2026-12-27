@@ -24,7 +24,8 @@ def check_manifest(root, debug):
     expected = PACKAGE + (".debug" if debug else "")
     require(root.get("package") == expected, "Unexpected package ID")
     permissions = [p.get(ANDROID + "name") for p in root if p.tag.startswith("uses-permission")]
-    require(set(permissions) == {"android.permission.INTERNET", "android.permission.RECORD_AUDIO"},
+    require(set(permissions) == {"android.permission.INTERNET", "android.permission.RECORD_AUDIO",
+                                 "android.permission.REQUEST_INSTALL_PACKAGES"},
             "Unexpected permissions")
     app = root.find("application")
     require(app is not None, "Missing application")
@@ -34,9 +35,19 @@ def check_manifest(root, debug):
     if not debug:
         require(app.get(ANDROID + "debuggable", "false") == "false", "Debuggable release")
     components = [c for c in app if c.tag in ("activity", "activity-alias", "service", "receiver", "provider")]
-    require(len(components) == 1 and components[0].tag == "activity" and
-            components[0].get(ANDROID + "name") in (".Main", PACKAGE + ".Main"),
+    activity, receiver = app.find("activity"), app.find("receiver")
+    require(len(components) == 2 and activity is not None and receiver is not None and
+            activity.get(ANDROID + "name") in (".Main", PACKAGE + ".Main") and
+            receiver.get(ANDROID + "name") == PACKAGE + ".InstallResult" and
+            receiver.get(ANDROID + "exported") == "false" and len(receiver) == 0,
             "Review Android components")
+
+
+def check_endpoints(data):
+    # No Worker URL belongs in either build variant.
+    for raw in (data.lower(), data.replace(b"\0", b"").lower()):
+        require(b".workers.dev" not in raw and not re.search(rb"https://[a-z0-9.-]+/lista\b", raw),
+                "Embedded shopping server found")
 
 
 def check_release(apk, metadata, root):
@@ -67,6 +78,8 @@ def main():
     root = ET.fromstring(xml)
     check_manifest(root, debug)
     with zipfile.ZipFile(apk) as archive:
+        for entry in archive.infolist():
+            check_endpoints(archive.read(entry))
         require(not any(re.search(r"(?i)(^|/)(secrets/|credentials/|\.env|[^/]+\.(p12|jks|keystore|pem|key|env)$)",
                                   name) for name in archive.namelist()), "Sensitive APK entry")
     if debug:

@@ -4,8 +4,6 @@ services:
       file: compose.yaml
       service: test
     command: ["release"]
-    environment:
-      ENDPOINT: ${ENDPOINT:?Set ENDPOINT in .env}
     volumes:
       - ./build:/app/build
     secrets:
