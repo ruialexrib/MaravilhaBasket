@@ -1,5 +1,9 @@
 # Project status
 
+## README setup guide
+
+Added a first-time Cloudflare D1 and Worker walkthrough with private code generation, connection checks and a separate upgrade path. Verified local links, filenames and health response against source. Worker SQLite tests and repository checks passed. No live setup, deployment, database changes or version bump.
+
 ## Android 2.12 (14)
 
 Moved database connection settings under Administration. First launch keeps the setup shortcut. Connection recovery remains available from the administrator sign-in and error screens. Docker debug and release builds, the 2.11 to 2.12 update policy test and Python checks passed. The release certificate matches 2.11. Verify the update prompt, in-place installation and back navigation on a phone. No Worker or data changes required.

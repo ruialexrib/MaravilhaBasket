@@ -28,10 +28,29 @@ MaravilhaBasket is a shared shopping list for Android. Add items from home while
 
 ## Get started
 
+The app is in European Portuguese. If your family already has a server, ask for its HTTPS address and family code. Otherwise, [set up a new server](#set-up-a-new-family-server-on-cloudflare) first.
+
 1. Install the APK from GitHub Releases. Starting with 2.11, the app checks for public updates at launch and asks before downloading.
-2. Open **Configurar ligação** (Set up connection), verify your family's server address and save it.
+2. Open **Configurar ligação** (Set up connection), enter the Worker URL and select **Testar ligação** (Test connection). Check the domain and look for `D1 OK` before selecting **Guardar ligação** (Save connection).
 3. Sign in with your family code.
 
-The app interface is in European Portuguese. Each family uses its own Cloudflare Worker and D1 database.
+## Set up a new family server on Cloudflare
+
+One person sets this up once per family. The Worker runs the API and D1 stores the shared list and shopping history.
+
+> [!IMPORTANT]
+> The generator creates new access codes. For an existing family, follow the [upgrade guide](docs/SETUP.md#upgrading-an-existing-installation) to keep your current codes and data.
+
+1. **Create the database.** In the [Cloudflare dashboard](https://dash.cloudflare.com/), open **D1 SQL Database**, select **Create database** and give it a name such as `family-shopping`. Leave it empty. The Worker creates the tables on first sign-in.
+2. **Create the Worker.** Open **Workers & Pages → Create application**, choose the **Hello World** template, pick a name and select **Deploy**.
+3. **[Connect D1 to the Worker](https://developers.cloudflare.com/d1/best-practices/remote-development/).** Open the Worker, go to **Bindings → Add binding → D1 database**, set the variable name to exactly `DB`, select the database from step 1 and save the binding.
+4. **Generate the private files.** Download and extract this repository. With Node.js 24 installed, run the following command from the project root, or [use Docker instead](docs/COMPILAR.md#generate-a-private-worker-with-docker).
+
+   ```sh
+   node servidor/preparar.mjs
+   ```
+
+5. **Deploy the API.** Open the private folder printed by the command. In the Worker's **Edit code** screen, replace the sample code with the contents of the generated `Worker.js` and select **Deploy**. Open the Worker's HTTPS URL in a browser and check for `MaravilhaBasket 2.6 | D1 OK`.
+6. **Connect the family.** Share the Worker URL and the code in `Family.txt` privately with family members. Keep `Administrator.txt` for the administrator. Never commit any of the three generated files. Follow [Get started](#get-started) on each phone.
 
 [Server setup and security](docs/SETUP.md) · [Backups and recovery](docs/SETUP.md#export-and-recovery) · [Build with Docker](docs/COMPILAR.md)
