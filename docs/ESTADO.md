@@ -1,5 +1,9 @@
 # Project status
 
+## README AI walkthroughs
+
+Updated the English README and captured two looping Android 2.16 demos on an isolated emulator with synthetic groceries, simulated Groq responses and no network permission. Verified local links and decoded all GIF frames. Documentation only. No app, Worker or database changes.
+
 ## Android 2.16 (18) | Basket order and queued removals
 
 The compact IA button sits between Voz and the add button. Its margin disappears when AI is unavailable. Narrow screens use a shorter item hint.

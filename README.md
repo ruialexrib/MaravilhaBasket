@@ -4,7 +4,7 @@
 
 # MaravilhaBasket
 
-### One shopping list for the whole family.
+### A shared family shopping list with optional AI suggestions.
 
 ![Version 2.16](https://img.shields.io/badge/version-2.16-111b2e)
 ![Android 8 or later](https://img.shields.io/badge/Android-8%2B-16835f?logo=android&logoColor=white)
@@ -18,15 +18,42 @@
 
 Developed by [Rui Ribeiro](https://github.com/ruialexrib)
 
-<img src="docs/assets/maravilhabasket-tour.gif" width="912" alt="Android demo with sample data. Add eggs, tick off purchases, carry coffee over to the next list and review the trip in shopping history.">
-
 </div>
 
-MaravilhaBasket is a shared shopping list for Android. Add items from home while someone else shops, tick off purchases and carry anything you missed over to the next trip.
+Type or dictate items in European Portuguese, share the list with your family and tick things off as you shop. GroqCloud can suggest groceries you often buy and group them by category. Both features are optional.
 
-- Type or dictate items in European Portuguese.
-- Read the last saved list offline. Changes require a connection.
-- Open each trip on its own page, export to Excel or back up your data as JSON.
+## AI suggestions and categories
+
+<img src="docs/assets/maravilhabasket-tour.gif" width="912" alt="Tap IA, approve the request, select milk and eggs, then change the category for coffee.">
+
+*Android 2.16 demo with sample groceries and simulated AI responses.*
+
+**Suggestions.** Tap **IA** next to **Voz** and confirm the request. Items qualify if you bought them on at least two of the last ten trips and they are missing from the current list. Choose what you need and tap **Guardar**. Only selected items are added.
+
+**Categories.** Automatic classification has a separate switch. Unclassified items appear under **Outros**. Tap the tag beside any item to correct its category for the whole family, including past trips. Manual choices take priority and work without AI.
+
+<details>
+<summary>Set up GroqCloud and review what gets shared</summary>
+
+1. In **Administração → Configurar sugestões**, enter a Groq model ID that supports JSON object mode and your API key. Tap **Guardar**. The Worker stores the key encrypted in D1. The first request with eligible items tests the credentials.
+2. To enable automatic classification, open **Administração → Gerir categorias → Ativar classificação por IA**. You can also create your own categories here.
+
+| Feature | What the Worker sends to Groq |
+| --- | --- |
+| Suggestions | Names and purchase counts for up to 30 eligible items per confirmed request. Groq ranks up to 12 suggestions. |
+| Automatic classification | Category labels and up to 20 unclassified item names per minute from the list or history while enabled. |
+
+Groq usage may incur charges. Use **Desativar** in the suggestions settings to remove the key and turn off both features.
+
+</details>
+
+## Shopping and history
+
+<img src="docs/assets/shopping-history.gif" width="912" alt="Tick off purchases, carry coffee over to the next list and review the completed trip in Histórico.">
+
+Use **Ordenar** to toggle category grouping or sort by date. Hold an item name and drag it within its group to save a custom order for that basket on your phone. Carried items keep their original addition date.
+
+You can read the last saved list offline. Changes require a connection. Administrators can export to Excel or back up purchases as JSON.
 
 ## Get started
 
@@ -56,21 +83,3 @@ One person sets this up once per family. The Worker runs the API and D1 stores t
 6. **Connect the family.** Share the Worker URL and the code in `Family.txt` privately with family members. Keep `Administrator.txt` for the administrator. Never commit any of the three generated files. Follow [Get started](#get-started) on each phone.
 
 [Server setup and security](docs/SETUP.md) · [Backups and recovery](docs/SETUP.md#export-and-recovery) · [Build with Docker](docs/COMPILAR.md)
-
-## Optional GroqCloud suggestions
-
-With Worker 2.7, open **Administração → Configurar sugestões** and enter a Groq chat model ID supporting JSON object mode and your API key. Saving checks the format. The first suggestion request with eligible items tests the credentials. Use **Desativar** to remove the settings.
-
-On **Lista atual**, select **IA** next to **Voz** (labelled **Sugestões por IA** in 2.15). Once confirmed, up to 30 product names and purchase counts go to Groq for ranking. Only purchases from at least two of the last ten trips qualify. Items already listed are excluded. Select the items you want and tap **Guardar**. Groq usage may incur charges.
-
-## Shopping categories
-
-Worker 2.8 and the updated app group items by category within each purchase status. Tap the tag beside an item in the current list or a past trip to change its category for the whole family. Matching names share a category across trips, ignoring case, accents and extra whitespace.
-
-Open **Administração → Gerir categorias** to add categories or opt into automatic classification after configuring GroqCloud. This sends category labels and up to 20 unclassified product names per minute from the list or history to Groq. Results appear on refresh. Unclassified items stay in **Outros**. Manual choices always take priority.
-
-## Basket order
-
-Use **Ordenar** on the current list or a past trip to toggle category grouping and sort by addition time. Long-press an item name and drag it onto another row to switch to **Ordem personalizada**. Items move within the same purchase status and, when grouping is enabled, the same category. Preferences are local to each basket on this device.
-
-Worker 2.9 timestamps new items. Carried items retain their original date. Older items without timestamps sort last in both date modes.
