@@ -1,5 +1,9 @@
 # Project status
 
+## README demo
+
+Captured the 2.12 shopping flow on a Pixel 5 emulator using an isolated demo build with synthetic data and no network permission. The looping GIF shows item entry, purchases, carry-over and history in Portuguese with English captions. Verified GIF decoding, duration and looping. Documentation only. No release, Worker or database changes.
+
 ## README setup guide
 
 Added a first-time Cloudflare D1 and Worker walkthrough with private code generation, connection checks and a separate upgrade path. Verified local links, filenames and health response against source. Worker SQLite tests and repository checks passed. No live setup, deployment, database changes or version bump.

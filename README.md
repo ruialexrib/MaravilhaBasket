@@ -18,6 +18,8 @@
 
 Developed by [Rui Ribeiro](https://github.com/ruialexrib)
 
+<img src="docs/assets/maravilhabasket-tour.gif" width="912" alt="Android demo with sample data. Add eggs, tick off purchases, carry coffee over to the next list and review the trip in shopping history.">
+
 </div>
 
 MaravilhaBasket is a shared shopping list for Android. Add items from home while someone else shops, tick off purchases and carry anything you missed over to the next trip.
