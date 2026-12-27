@@ -1,5 +1,12 @@
 # Project status
 
+## Optional GroqCloud suggestions
+
+Android 2.13 (15). A live Groq test with synthetic products passed using openai/gpt-oss-20b. Back up D1 and retain the existing Worker before upgrading to 2.7. Preserve DB, INITIAL_HASH and ADMIN_HASH. Deploy the Worker first, then the Android build. Old clients ignore the list header. Rolling back the Worker hides suggestions after refresh. No schema migration. The existing mb_config table stores the model, encrypted credential and family request cooldown (15 seconds). Encryption depends on the private administrator verifier. Re-enter the Groq key if that verifier changes. Exports omit settings.
+
+Docker tests passed with SQLite and a mocked provider, including access control, recurrence, duplicates, partial selection, stale picks, provider errors and disabling. Debug APK compiled. No deployed D1 or device UI tests. Check small screens, keyboard, rotation, cancellation, offline behaviour and two-device synchronisation before release. No production changes.
+
+
 ## README demo
 
 Captured the 2.12 shopping flow on a Pixel 5 emulator using an isolated demo build with synthetic data and no network permission. The looping GIF shows item entry, purchases, carry-over and history in Portuguese with English captions. Verified GIF decoding, duration and looping. Documentation only. No release, Worker or database changes.

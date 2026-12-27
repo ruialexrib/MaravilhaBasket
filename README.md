@@ -6,7 +6,7 @@
 
 ### One shopping list for the whole family.
 
-![Version 2.12](https://img.shields.io/badge/version-2.12-111b2e)
+![Version 2.13](https://img.shields.io/badge/version-2.13-111b2e)
 ![Android 8 or later](https://img.shields.io/badge/Android-8%2B-16835f?logo=android&logoColor=white)
 
 [![Android](https://github.com/ruialexrib/MaravilhaBasket/actions/workflows/android.yml/badge.svg)](https://github.com/ruialexrib/MaravilhaBasket/actions/workflows/android.yml)
@@ -52,7 +52,13 @@ One person sets this up once per family. The Worker runs the API and D1 stores t
    node servidor/preparar.mjs
    ```
 
-5. **Deploy the API.** Open the private folder printed by the command. In the Worker's **Edit code** screen, replace the sample code with the contents of the generated `Worker.js` and select **Deploy**. Open the Worker's HTTPS URL in a browser and check for `MaravilhaBasket 2.6 | D1 OK`.
+5. **Deploy the API.** Open the private folder printed by the command. In the Worker's **Edit code** screen, replace the sample code with the contents of the generated `Worker.js` and select **Deploy**. Open the Worker's HTTPS URL in a browser and check for `MaravilhaBasket 2.7 | D1 OK`.
 6. **Connect the family.** Share the Worker URL and the code in `Family.txt` privately with family members. Keep `Administrator.txt` for the administrator. Never commit any of the three generated files. Follow [Get started](#get-started) on each phone.
 
 [Server setup and security](docs/SETUP.md) · [Backups and recovery](docs/SETUP.md#export-and-recovery) · [Build with Docker](docs/COMPILAR.md)
+
+## Optional GroqCloud suggestions
+
+With Worker 2.7, open **Administração → Configurar sugestões** and enter a Groq chat model ID supporting JSON object mode and your API key. Saving checks the format. The first suggestion request with eligible items tests the credentials. Use **Desativar** to remove the settings.
+
+On **Lista atual**, select **Sugestões por IA**. Once confirmed, up to 30 product names and purchase counts go to Groq for ranking. Only purchases from at least two of the last ten trips qualify. Items already listed are excluded. Select the items you want and tap **Guardar**. Groq usage may incur charges.

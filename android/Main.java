@@ -16,7 +16,7 @@ public class Main extends Activity {
  LinearLayout content,list;
  TextView status,title;
  EditText field;
- Button finishBtn,tab,history;
+ Button aiButton,finishBtn,tab,history;
  SharedPreferences prefs;
  String key="",last="";
  boolean past,busy,login;
@@ -134,10 +134,12 @@ public class Main extends Activity {
  boolean returnAdmin;
  String host(){return endpoint.isEmpty()?"Sem ligação configurada":URI.create(endpoint).getHost();}
  void reset(){
+  aiEnabled=false;
   prefs.edit().remove("session").remove("id").remove("key").remove("list").remove("history").remove("admin").commit();
   key=session=deviceId="";past=false;current=new JSONArray();screen();
  }
  void menu(){
+  if(busy){note("Aguarda a sincronização.");return;}
   String[] entries=login?new String[]{"Administração","Sobre","Voz"}:new String[]{"Administração","Sobre","Voz","Terminar sessão"};
   new AlertDialog.Builder(this).setTitle("MaravilhaBasket").setItems(entries,(d,i)->{
    if(i==2){voiceOptions();return;}
@@ -219,6 +221,8 @@ public class Main extends Activity {
   LinearLayout files=card("Dados e cópias de segurança","Guarda uma cópia privada ou recupera artigos em falta.");
   action(files,"Exportar ou importar dados",false,v->filesMenu(admin));
   action(files,"Recuperar uma cópia",false,v->manage(admin,"backups",null,null));
+  LinearLayout ai=card("Sugestões por IA","GroqCloud · Configuração da família");
+  action(ai,"Configurar sugestões",false,v->manage(admin,"aiConfig",null,null));
   LinearLayout family=card("Segurança da família","Renovar o código não altera o código de administração.");
   action(family,"Renovar código da família",false,v->rotate(admin,"","Renovar código?"));
   action(family,"Revogar todas as sessões",true,v->rotate(admin,"all","Revogar todas as sessões?"));
@@ -287,8 +291,23 @@ public class Main extends Activity {
   try{
    String encrypted=seal("endpoint",candidate);
    if(!prefs.edit().clear().putBoolean("v21",true).putString("endpoint",encrypted).commit())throw new IOException();
-   endpoint=candidate;transferAdmin=null;session=deviceId=key="";past=false;current=new JSONArray();screen();
+   endpoint=candidate;aiEnabled=false;transferAdmin=null;session=deviceId=key="";past=false;current=new JSONArray();screen();
   }catch(Exception e){note("Não foi possível guardar a ligação. Fecha e volta a abrir a aplicação.");finish();}
+ }
+ void configureAI(String admin,String saved){
+  LinearLayout c=box(true);pad(c,22,10);
+  add(c,label("Ao pedir sugestões, a família envia à GroqCloud os nomes e a frequência dos artigos habituais em falta. Para alterar a configuração, introduz novamente a chave.",15,ink,false),-1,-2,0);
+  EditText model=input("Identificador do modelo");model.setSingleLine();model.setText(saved);add(c,model,-1,54,10);
+  EditText secret=input("Chave da API GroqCloud");secret.setSingleLine();secret.setInputType(129);secret.setSaveEnabled(false);secret.setImportantForAutofill(2);add(c,secret,-1,54,8);
+  ScrollView scroll=new ScrollView(this);scroll.addView(c);
+  AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle("Sugestões por IA").setView(scroll).setNegativeButton("Cancelar",null).setPositiveButton("Guardar",null);
+  if(!saved.isEmpty())b.setNeutralButton("Desativar",(d,i)->new AlertDialog.Builder(this).setMessage("Apagar a configuração e desativar as sugestões para toda a família?").setNegativeButton("Cancelar",null).setPositiveButton("Desativar",(a,j)->manage(admin,"aiSave",null,null)).show());
+  AlertDialog dlg=b.show();
+  dlg.getButton(-1).setOnClickListener(v->{
+   String m=model.getText().toString().trim(),k=secret.getText().toString().trim();
+   if(m.isEmpty()||k.isEmpty()){note("Indica o modelo e a chave.");return;}
+   secret.setText("");dlg.dismiss();manage(admin,"aiSave",m,k);
+  });
  }
  void manage(String admin,String op,String remove,String file){
   if(busy){note("A sincronizar. Tenta novamente.");return;}
@@ -296,9 +315,12 @@ public class Main extends Activity {
   new Thread(()->{
    try{
     JSONObject data=new JSONObject().put("op",op).put("remove",remove).put("file",file).put("next",next);
+    if(op.equals("aiSave"))data=new JSONObject().put("op",op).put("disable",remove==null).put("model",remove).put("apiKey",file);
     JSONArray result=call(data,"","",admin);
     runOnUiThread(()->{
      if(isDestroyed())return;busy=false;
+     if(op.equals("aiConfig")){configureAI(admin,result.optJSONObject(0).optString("model"));return;}
+     if(op.equals("aiSave")){aiEnabled=false;note(remove==null?"Sugestões desativadas.":"Configuração guardada.");return;}
      if(op.equals("devices")){
       try{if(secureLock()&&!admin.equals(read("admin","")))prefs.edit().putString("admin",seal("admin",admin)).commit();}
       catch(Exception error){note("Não foi possível guardar o código.");}
@@ -317,6 +339,7 @@ public class Main extends Activity {
    }catch(Exception e){runOnUiThread(()->{
     if(isDestroyed())return;busy=false;
     if("HTTP403".equals(e.getMessage())){prefs.edit().remove("admin").apply();adminForm("Código inválido. Confirma o código deste servidor.");return;}
+    if(op.startsWith("ai")&&"HTTP400".equals(e.getMessage())){note(op.equals("aiSave")?"Verifica o modelo e a chave.":"Atualiza o servidor para a versão 2.7.");return;}
     String error="HTTP429".equals(e.getMessage())?"Demasiadas tentativas. Aguarda 10 minutos.":"Não foi possível confirmar a operação. Verifica a ligação.";
     if(op.equals("devices")){
      panel(1,"Administração");LinearLayout c=card("Acesso indisponível",error);
@@ -368,6 +391,10 @@ public class Main extends Activity {
  add(row,field,0,-1,0);add(row,new View(this),6,1,0);Button voice=btn("Voz",white,v->speak());voice.setContentDescription("Ditar artigos");add(row,voice,54,-1,0);
  add(row,new View(this),6,1,0);Button plus=btn("+",jade,v->submit());plus.setTextSize(24);plus.setContentDescription("Adicionar");add(row,plus,48,-1,0);
  }
+ if(!past){
+  aiButton=btn("Sugestões por IA",0xffe6f8f2,v->new AlertDialog.Builder(this).setTitle("Sugestões por IA").setMessage("Enviar à GroqCloud os nomes e a frequência dos artigos comprados pelo menos duas vezes nas últimas dez compras e que faltam na lista?").setNegativeButton("Cancelar",null).setPositiveButton("Obter sugestões",(d,i)->request("suggest",null)).show());
+  add(content,aiButton,-1,48,6);aiButton.setVisibility(aiEnabled?View.VISIBLE:View.GONE);
+ }
  ScrollView scroll=new ScrollView(this);list=box(true);scroll.addView(list);add(content,scroll,-1,0,6);
  if(!past){finishBtn=btn("Concluir compra",navy,v->choose(current,true));add(content,finishBtn,-1,50,8);}
  try{display(new JSONArray(read(past?"history":"list","[]")));}catch(Exception ignored){}
@@ -376,7 +403,7 @@ public class Main extends Activity {
  }
  void switchTab(boolean next){if(busy){note("Aguarda a sincronização.");return;}if(past!=next){past=next;screen();}else request(past?"history":"list",null);}
  void about(){
- AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle("MaravilhaBasket 2.12").setMessage("Desenvolvido por Rui Ribeiro\nGitHub · @ruialexrib").setPositiveButton("Fechar",null).setNeutralButton("GitHub",(d,i)->{try{startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://github.com/ruialexrib")));}catch(Exception e){note("github.com/ruialexrib");}});
+ AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle("MaravilhaBasket 2.13").setMessage("Desenvolvido por Rui Ribeiro\nGitHub · @ruialexrib").setPositiveButton("Fechar",null).setNeutralButton("GitHub",(d,i)->{try{startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://github.com/ruialexrib")));}catch(Exception e){note("github.com/ruialexrib");}});
  if(UpdatePolicy.APP.equals(getPackageName()))b.setNegativeButton("Verificar atualizações",(d,i)->updates.check(true));
  b.show();}
  void showTrip(JSONObject trip,String date,JSONArray entries,int purchased){
@@ -633,6 +660,25 @@ public class Main extends Activity {
  if(names.length()==0||names.length()>30){edit.setError("Indica entre 1 e 30 artigos.");return;}if(!busy){many(names);dlg.dismiss();}else note("Aguarda a sincronização.");});
  }
  void many(JSONArray names){if(names.length()>30){note("Seleciona até 30 artigos de cada vez.");return;}request("many",Collections.singletonMap("names",names));}
+ volatile boolean aiEnabled;
+ void suggestions(JSONArray data){
+  status.setText("Lista da família · Atualizada");
+  if(data.length()==0){note("Não há artigos habituais em falta nas últimas dez compras.");return;}
+  String[] labels=new String[data.length()];boolean[] checked=new boolean[data.length()];
+  for(int i=0;i<labels.length;i++){
+   JSONObject x=data.optJSONObject(i);
+   labels[i]=x.optString("name")+" · "+x.optInt("count")+" compras";
+  }
+  AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Sugestões por IA").setMultiChoiceItems(labels,checked,(d,i,on)->checked[i]=on)
+   .setNegativeButton("Cancelar",null).setPositiveButton("Guardar",null).show();
+  dialog.getButton(-1).setOnClickListener(v->{
+   JSONArray selected=new JSONArray();
+   for(int i=0;i<checked.length;i++)if(checked[i])selected.put(data.optJSONObject(i).optString("name"));
+   if(selected.length()==0){note("Seleciona os artigos a adicionar.");return;}
+   if(busy){note("Aguarda a sincronização.");return;}
+   dialog.dismiss();request("pick",Collections.singletonMap("names",selected));
+  });
+ }
  JSONArray call(JSONObject payload,String access,String token,String admin)throws Exception{
   HttpURLConnection c=(HttpURLConnection)new URL(endpoint).openConnection();
   try{
@@ -642,6 +688,7 @@ public class Main extends Activity {
    if(!admin.isEmpty())c.setRequestProperty("X-Admin",admin);
    try(OutputStream out=c.getOutputStream()){out.write(payload.toString().getBytes("UTF-8"));}
    int code=c.getResponseCode();if(code!=200)throw new IOException("HTTP"+code);
+   if("list".equals(payload.optString("op")))aiEnabled="1".equals(c.getHeaderField("X-Basket-AI"));
    StringBuilder s=new StringBuilder();try(BufferedReader br=new BufferedReader(new InputStreamReader(c.getInputStream(),"UTF-8"))){String line;while((line=br.readLine())!=null)s.append(line);}
    return new JSONArray(s.toString());
   }finally{c.disconnect();}
@@ -664,6 +711,9 @@ public class Main extends Activity {
     JSONObject payload=new JSONObject().put("op",op).put("id",UUID.randomUUID().toString());
     if(args!=null)for(String k:args.keySet())payload.put(k,args.get(k));
     JSONArray data=call(payload,"",token,"");
+    if(op.equals("suggest")){
+     runOnUiThread(()->{if(isDestroyed())return;busy=false;if(page==0&&!past&&!login)suggestions(data);});return;
+    }
     String cache=op.equals("history")||op.equals("removeTrip")?"history":"list";
     if(!op.equals("logout")&&!read(cache,"").equals(data.toString()))prefs.edit().putString(cache,seal(cache,data.toString())).apply();
     runOnUiThread(()->{
@@ -671,6 +721,7 @@ public class Main extends Activity {
      if(op.equals("logout")){reset();return;}
      if(op.equals("removeTrip")){screen(false);note("Compra eliminada do histórico.");return;}
      if(login){screen();return;}
+     if(op.equals("list")&&!past&&aiButton!=null)aiButton.setVisibility(aiEnabled?View.VISIBLE:View.GONE);
      if(adding){field.setEnabled(true);field.setText("");}
      if(op.equals("removeItem"))note("Artigo retirado da lista.");
      if(op.equals("finish"))note("Compra guardada no histórico.");
@@ -684,6 +735,10 @@ public class Main extends Activity {
      status.setText(message);note(message);return;
     }
     if("HTTP409".equals(e.getMessage())){note("A lista mudou. Confirma os artigos na lista atualizada.");request("list",null);return;}
+    if(op.equals("suggest")&&!"HTTP403".equals(e.getMessage())){
+     String msg="HTTP429".equals(e.getMessage())?"Aguarda 15 segundos antes de voltar a pedir sugestões.":"Sugestões indisponíveis. Verifica a ligação e a configuração da GroqCloud.";
+     status.setText(msg);note(msg);return;
+    }
     if(op.equals("removeItem")&&"HTTP400".equals(e.getMessage())){status.setText("Verifica se o servidor já tem a versão 2.5.");return;}
     if("HTTP403".equals(e.getMessage())){if(login){status.setText("Código da família inválido.");return;}reset();status.setText("Sessão expirada ou revogada. Introduz o código atual da família.");return;}
     if(login&&!session.isEmpty()){screen();return;}

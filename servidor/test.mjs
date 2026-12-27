@@ -8,7 +8,7 @@ const DB={prepare(sql){const stmt=db.prepare(sql);return {bind(...args){this.arg
 const key='c'.repeat(24),admin='a'.repeat(48),token='b'.repeat(64),next='d'.repeat(24)
 import {createHash} from 'node:crypto'
 const digest=value=>createHash('sha256').update(value).digest('hex')
-const mock=readFileSync('worker/index.js','utf8')
+const mock=readFileSync('worker/index.js','utf8').replace('api.groq.com','groq.example.org')
 const api=(await import('data:text/javascript;base64,'+Buffer.from(mock).toString('base64'))).default
 const root={'X-Admin':admin},dev={'X-Device':token},fam={'X-Cesto':key}
 async function req(op,fields={},status=200,headers=fam){const r=new Request('https://example.org/lista',{method:'POST',headers,body:JSON.stringify({op,id:crypto.randomUUID(),...fields})});let a=await api.fetch(r,{DB,INITIAL_HASH:digest(key),ADMIN_HASH:digest(admin)});assert.equal(a.status,status,op+' '+a.status+' expected '+status);if(status===200)return a.json()}
@@ -17,6 +17,48 @@ await req('history',{},403,{})
 await req('devices',{},400)
 const id=crypto.randomUUID()
 await req('enroll',{id,secret:token,name:'Test'})
+{
+ const config={model:'example-model',apiKey:'gsk_'+'x'.repeat(32)}
+ const enabled=async()=> (await api.fetch(new Request('https://example.org/lista',{method:'POST',headers:dev,body:JSON.stringify({op:'list'})}),{DB,INITIAL_HASH:digest(key),ADMIN_HASH:digest(admin)})).headers.get('X-Basket-AI')
+ assert.equal(await enabled(),null)
+ await req('aiSave',config,403,dev)
+ await req('aiConfig',{},403,dev)
+ await req('aiSave',{...config,model:''},400,root)
+ await req('aiSave',config,200,root)
+ assert.equal(await enabled(),'1')
+ assert.deepEqual(await req('aiConfig',{},200,root),[{model:config.model}])
+ assert.ok(!db.prepare("SELECT v FROM mb_config WHERE k='groq'").get().v.includes(config.apiKey))
+ await req('suggest',{},403)
+ assert.deepEqual(await req('suggest',{},200,dev),[])
+ const savedFetch=globalThis.fetch
+ try{
+  for(let i=0;i<2;i++){
+   const contents=['Café','Milk','Bread','Tea',...(i?[]:['Eggs','Eggs'])].map(name=>({name,done:name==='Tea'?0:1,id:crypto.randomUUID()}))
+   db.prepare('INSERT INTO trips VALUES(?,?,?)').run(crypto.randomUUID(),now-i,JSON.stringify(contents))
+  }
+  await req('add',{name:'CAFE'},200,dev)
+  globalThis.fetch=async(url,options)=>{
+   assert.equal(url,'https://groq.example.org/openai/v1/chat/completions')
+   assert.ok(options.headers.Authorization==='Bearer '+config.apiKey)
+   assert.deepEqual(JSON.parse(JSON.parse(options.body).messages[1].content).map(x=>x.name),['Milk','Bread'])
+   return Response.json({choices:[{message:{content:JSON.stringify({ids:[1,0,1,99]})}}]})
+  }
+  assert.deepEqual(await req('suggest',{},200,dev),[{name:'Bread',count:2},{name:'Milk',count:2}])
+  await req('suggest',{},429,dev)
+  await req('pick',{names:['Tea']},409,dev)
+  assert.deepEqual((await req('pick',{names:['Milk']},200,dev)).map(x=>x.name),['Milk','CAFE'])
+  await req('pick',{names:['Milk']},409,dev)
+  now+=16000
+  globalThis.fetch=async()=>new Response(null,{status:401})
+  await req('suggest',{},502,dev)
+  await req('aiSave',{disable:true},200,root)
+  assert.equal(await enabled(),null)
+  await req('suggest',{},409,dev)
+ }finally{
+  globalThis.fetch=savedFetch
+  db.exec('DELETE FROM trips; DELETE FROM items')
+ }
+}
 db.prepare('UPDATE mb_devices SET stamp=0 WHERE id=?').run(id)
 assert.equal((await req('devices',{},200,root))[0].id,id)
 let a=await req('many',{names:['Milk','Café','Water']},200,dev)
