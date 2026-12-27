@@ -6,7 +6,7 @@
 
 ### One shopping list for the whole family.
 
-![Version 2.13](https://img.shields.io/badge/version-2.13-111b2e)
+![Version 2.14](https://img.shields.io/badge/version-2.14-111b2e)
 ![Android 8 or later](https://img.shields.io/badge/Android-8%2B-16835f?logo=android&logoColor=white)
 
 [![Android](https://github.com/ruialexrib/MaravilhaBasket/actions/workflows/android.yml/badge.svg)](https://github.com/ruialexrib/MaravilhaBasket/actions/workflows/android.yml)

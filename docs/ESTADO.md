@@ -1,5 +1,11 @@
 # Project status
 
+## Android 2.14 (16)
+
+Checkboxes, strike-through and the remaining count now update immediately. Serial writes coalesce pending changes per item and defer regrouping until the queue drains. Failed writes discard unconfirmed pending edits and trigger a refresh. The queue is in memory only. Docker debug tests passed and a temporary Java harness with simulated controls verified rapid taps, repeated toggles and a pending refresh. Real network and activity recreation checks remain pending.
+
+Added microphone and sparkle icons and pull-to-refresh on the current list and history. Drag from the top of the items area until the release prompt appears. Docker debug build passed. Device testing of gesture cancellation, scrolling and text scaling remains pending. No API or storage changes.
+
 ## Optional GroqCloud suggestions
 
 Android 2.13 (15). A live Groq test with synthetic products passed using openai/gpt-oss-20b. Back up D1 and retain the existing Worker before upgrading to 2.7. Preserve DB, INITIAL_HASH and ADMIN_HASH. Deploy the Worker first, then the Android build. Old clients ignore the list header. Rolling back the Worker hides suggestions after refresh. No schema migration. The existing mb_config table stores the model, encrypted credential and family request cooldown (15 seconds). Encryption depends on the private administrator verifier. Re-enter the Groq key if that verifier changes. Exports omit settings.

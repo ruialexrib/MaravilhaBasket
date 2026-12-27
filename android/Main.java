@@ -388,22 +388,66 @@ public class Main extends Activity {
  if(!past){
  LinearLayout row=box(false);add(content,row,-1,52,12);
  field=input("Artigo e quantidade");field.setSingleLine();field.setImeOptions(6);field.setOnEditorActionListener((v,a,e)->{if(a!=6)return false;submit();return true;});
- add(row,field,0,-1,0);add(row,new View(this),6,1,0);Button voice=btn("Voz",white,v->speak());voice.setContentDescription("Ditar artigos");add(row,voice,54,-1,0);
+ add(row,field,0,-1,0);add(row,new View(this),6,1,0);Button voice=btn("Voz",white,v->speak());
+ voice.setCompoundDrawablesWithIntrinsicBounds(0,getResources().getIdentifier("microphone","drawable",getPackageName()),0,0);
+ pad(voice,2,4);voice.setContentDescription("Voz, ditar artigos");add(row,voice,54,-1,0);
  add(row,new View(this),6,1,0);Button plus=btn("+",jade,v->submit());plus.setTextSize(24);plus.setContentDescription("Adicionar");add(row,plus,48,-1,0);
  }
  if(!past){
   aiButton=btn("Sugestões por IA",0xffe6f8f2,v->new AlertDialog.Builder(this).setTitle("Sugestões por IA").setMessage("Enviar à GroqCloud os nomes e a frequência dos artigos comprados pelo menos duas vezes nas últimas dez compras e que faltam na lista?").setNegativeButton("Cancelar",null).setPositiveButton("Obter sugestões",(d,i)->request("suggest",null)).show());
+  aiButton.setCompoundDrawablesRelativeWithIntrinsicBounds(getResources().getIdentifier("sparkles","drawable",getPackageName()),0,0,0);
+  aiButton.setPaddingRelative(dp(14),0,dp(36),0);
   add(content,aiButton,-1,48,6);aiButton.setVisibility(aiEnabled?View.VISIBLE:View.GONE);
  }
- ScrollView scroll=new ScrollView(this);list=box(true);scroll.addView(list);add(content,scroll,-1,0,6);
+ ScrollView scroll=new RefreshScroll();list=box(true);scroll.addView(list);add(content,scroll,-1,0,6);
  if(!past){finishBtn=btn("Concluir compra",navy,v->choose(current,true));add(content,finishBtn,-1,50,8);}
  try{display(new JSONArray(read(past?"history":"list","[]")));}catch(Exception ignored){}
  if(offset>0)scroll.post(()->scroll.scrollTo(0,offset));
  if(refresh)request(past?"history":"list",null);
  }
+ class RefreshScroll extends ScrollView {
+  final int slop=ViewConfiguration.get(Main.this).getScaledTouchSlop();
+  float startX,startY;
+  boolean eligible,pulling;
+  CharSequence previous;
+  RefreshScroll(){super(Main.this);setFillViewport(true);}
+  @Override public boolean dispatchTouchEvent(MotionEvent event){
+   int action=event.getActionMasked();
+   if(action==MotionEvent.ACTION_DOWN){
+    eligible=!canScrollVertically(-1);startX=event.getX();startY=event.getY();
+   }
+   float dy=event.getY()-startY;
+   if(event.getPointerCount()>1)eligible=false;
+   if(eligible&&!pulling&&action==MotionEvent.ACTION_MOVE){
+    if(dy < -slop||Math.abs(event.getX()-startX)>Math.max(slop,dy))eligible=false;
+    else if(dy>slop){
+     MotionEvent cancel=MotionEvent.obtain(event);
+     cancel.setAction(MotionEvent.ACTION_CANCEL);
+     super.dispatchTouchEvent(cancel);cancel.recycle();
+     pulling=true;previous=status.getText();
+    }
+   }
+   if(!pulling)return super.dispatchTouchEvent(event);
+   boolean ready=eligible&&dy>=dp(72);
+   if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL){
+    pulling=false;eligible=false;
+    list.animate().translationY(0).setDuration(150).start();
+    status.setText(previous);
+    if(ready&&action==MotionEvent.ACTION_UP&&page==0&&!login){
+     status.setText("A atualizar…");
+     if(!busy)request(past?"history":"list",null);
+    }
+   }else{
+    list.animate().cancel();
+    list.setTranslationY(Math.min(dp(48),Math.max(0,dy/2)));
+    status.setText(ready?"Larga para atualizar":"Arrasta para baixo para atualizar");
+   }
+   return true;
+  }
+ }
  void switchTab(boolean next){if(busy){note("Aguarda a sincronização.");return;}if(past!=next){past=next;screen();}else request(past?"history":"list",null);}
  void about(){
- AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle("MaravilhaBasket 2.13").setMessage("Desenvolvido por Rui Ribeiro\nGitHub · @ruialexrib").setPositiveButton("Fechar",null).setNeutralButton("GitHub",(d,i)->{try{startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://github.com/ruialexrib")));}catch(Exception e){note("github.com/ruialexrib");}});
+ AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle("MaravilhaBasket 2.14").setMessage("Desenvolvido por Rui Ribeiro\nGitHub · @ruialexrib").setPositiveButton("Fechar",null).setNeutralButton("GitHub",(d,i)->{try{startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://github.com/ruialexrib")));}catch(Exception e){note("github.com/ruialexrib");}});
  if(UpdatePolicy.APP.equals(getPackageName()))b.setNegativeButton("Verificar atualizações",(d,i)->updates.check(true));
  b.show();}
  void showTrip(JSONObject trip,String date,JSONArray entries,int purchased){
@@ -436,6 +480,32 @@ public class Main extends Activity {
      request("removeTrip",args);
     }).show());
  }
+ final LinkedHashMap<String,Boolean> checks=new LinkedHashMap<>();
+ boolean acceptsChecks;
+ int remaining;
+ void remainingTitle(int left){
+  title.setText(left==0?"Tudo comprado":left==1?"Falta 1 artigo":"Faltam "+left+" artigos");
+ }
+ void mark(CheckBox cb,String id){
+  boolean done=cb.isChecked();
+  if(busy&&!acceptsChecks){cb.setChecked(!done);note("Aguarda a sincronização.");return;}
+  cb.setButtonTintList(android.content.res.ColorStateList.valueOf(done?0xff13805f:gray));
+  cb.setPaintFlags(done?cb.getPaintFlags()|16:cb.getPaintFlags()&~16);
+  cb.setTextColor(done?gray:ink);
+  remaining+=done?-1:1;
+  remainingTitle(remaining);
+  // Keep rows stable while tapping. Repeated taps replace the queued state.
+  last="";
+  checks.put(id,done);
+  status.setText("A guardar marcações…");
+  if(!busy)sendCheck();
+ }
+ void sendCheck(){
+  String id=checks.keySet().iterator().next();
+  Map<String,Object> args=new HashMap<>();
+  args.put("id",id);args.put("done",checks.remove(id));
+  request("check",args);
+ }
  void display(JSONArray data)throws Exception{
  if(last.equals(data.toString()))return;
  list.removeAllViews();
@@ -459,13 +529,14 @@ public class Main extends Activity {
  current=data;int n=0;
  for(int i=0;i<data.length();i++)n+=data.getJSONObject(i).getInt("done");
  int left=data.length()-n;finishBtn.setVisibility(data.length()==0?8:0);
- title.setText(data.length()==0?"Próxima compra":left==0?"Tudo comprado":left==1?"Falta 1 artigo":"Faltam "+left+" artigos");
+ remaining=left;
+ if(data.length()==0)title.setText("Próxima compra");else remainingTitle(left);
  if(data.length()==0)add(list,label("Adiciona um artigo ou toca em Voz para ditar vários.",16,gray,false),-1,-2,22);
  for(int i=0;i<data.length();i++){
  JSONObject o=data.getJSONObject(i);boolean bought=o.getInt("done")==1;String id=o.getString("id");
  if(i==left)add(list,label("Comprados · "+n,16,gray,true),-1,-2,15);
  CheckBox cb=new CheckBox(this);cb.setButtonTintList(android.content.res.ColorStateList.valueOf(bought?0xff13805f:gray));cb.setText(o.getString("name"));cb.setTextSize(17);cb.setTextColor(bought?gray:ink);cb.setChecked(bought);cb.setMinHeight(dp(56));bg(cb,white);pad(cb,10,9);if(bought)cb.setPaintFlags(cb.getPaintFlags()|16);
- cb.setOnClickListener(v->{cb.setChecked(bought);Map<String,Object> args=new HashMap<>();args.put("id",id);args.put("done",!bought);request("check",args);});LinearLayout itemRow=box(false);bg(itemRow,white);bg(cb,0);
+ cb.setOnClickListener(v->mark(cb,id));LinearLayout itemRow=box(false);bg(itemRow,white);bg(cb,0);
  add(itemRow,cb,0,-2,0);
  String itemName=o.getString("name");
  Button remove=btn("Retirar",0,v->{
@@ -481,6 +552,7 @@ public class Main extends Activity {
  last=data.toString();
  }
  void choose(JSONArray a,boolean closing){
+ if(closing&&busy){note("Aguarda a sincronização antes de concluir.");return;}
  ArrayList<String> labels=new ArrayList<>(),ids=new ArrayList<>();
  for(int i=0;i<a.length();i++){JSONObject x=a.optJSONObject(i);if(x.optInt("done")==0){
  String name=x.optString("name");boolean exists=false;
@@ -696,7 +768,8 @@ public class Main extends Activity {
  void request(String op,Map<String,?> args){
   if(busy){note("A atualizar. Tenta novamente.");return;}busy=true;
   boolean reading=op.equals("list")||op.equals("history"),adding=op.equals("add");
-  if(login||!reading)status.setText("A sincronizar…");
+  acceptsChecks=op.equals("list")||op.equals("check");
+  if(login||!reading&&!op.equals("check"))status.setText("A sincronizar…");
   if(adding||login)field.setEnabled(false);
   String access=key,existing=session;
   new Thread(()->{
@@ -718,10 +791,15 @@ public class Main extends Activity {
     if(!op.equals("logout")&&!read(cache,"").equals(data.toString()))prefs.edit().putString(cache,seal(cache,data.toString())).apply();
     runOnUiThread(()->{
      if(isDestroyed())return;busy=false;
+     acceptsChecks=false;
      if(op.equals("logout")){reset();return;}
      if(op.equals("removeTrip")){screen(false);note("Compra eliminada do histórico.");return;}
      if(login){screen();return;}
      if(op.equals("list")&&!past&&aiButton!=null)aiButton.setVisibility(aiEnabled?View.VISIBLE:View.GONE);
+     if(!checks.isEmpty()){
+      current=data;
+      sendCheck();return;
+     }
      if(adding){field.setEnabled(true);field.setText("");}
      if(op.equals("removeItem"))note("Artigo retirado da lista.");
      if(op.equals("finish"))note("Compra guardada no histórico.");
@@ -729,6 +807,16 @@ public class Main extends Activity {
      try{display(data);status.setText(past?"Até 50 compras · Mais recentes primeiro":"Lista da família · Atualizada");}catch(Exception e){status.setText("Não foi possível ler a lista.");}
     });
    }catch(Exception e){runOnUiThread(()->{if(isDestroyed())return;busy=false;if(login||adding)field.setEnabled(true);if(login)key="";
+    acceptsChecks=false;
+    if(op.equals("check")||!checks.isEmpty()){
+     checks.clear();
+     if(!"HTTP403".equals(e.getMessage())){
+      try{display(current);}catch(Exception ignored){}
+      note("Não foi possível confirmar todas as marcações. Verifica a lista.");
+      status.setText("Marcações por confirmar");
+      request("list",null);return;
+     }
+    }
     if(op.equals("removeTrip")&&!"HTTP403".equals(e.getMessage())){
      if("HTTP409".equals(e.getMessage())){note("A compra já não está disponível. A atualizar o histórico.");screen();return;}
      String message="HTTP400".equals(e.getMessage())?"O servidor precisa da versão 2.6 para eliminar compras.":"Eliminação por confirmar. Volta ao histórico para verificar.";
