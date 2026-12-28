@@ -8,6 +8,8 @@ Create a separate test Worker and a test D1 database with synthetic data using t
 
 ## Cloudflare dashboard
 
+For a new shopping database, follow the [main family server setup](../../README.md#set-up-a-new-family-server-on-cloudflare) first and sign in on Android once to initialize the shopping tables. Use an isolated test family with synthetic products before production. An existing family can reuse its current shopping database. Follow the [full new-installation instructions in the main README](../../README.md#set-up-mcp-for-a-new-family-database-on-cloudflare).
+
 1. Workers & Pages → Create application → Hello World → name the new Worker `maravilhabasket-mcp`.
 2. D1 → create a new empty database, e.g. `maravilhabasket-mcp-auth`.
 3. New Worker → Bindings → Add binding → D1 database. Add `DB` (test shopping database at first) and `AUTH_DB` (new empty authorization database).
