@@ -2,13 +2,9 @@
 
 ## Experimental MCP 0.1 (separate Worker)
 
-Allow the exact stable ChatGPT OAuth callback in the authorization form CSP. Some browsers apply form-action to redirects after a form submission; the previous self-only policy could block the successful 303 callback after the single-use grant had been consumed. The approved callback is still fixed and validated by server-side OAuth checks. Added a CSP regression assertion; the Node 24 SQLite suite passed. A real Chromium test could not launch because the executable was unavailable. Live connection retry required.
+The owner deployed the standalone read-only MCP Worker and connected ChatGPT through OAuth on 2026-12-28. Live calls successfully returned the current shopping list, pending products, and an empty history; populated history is covered by synthetic tests only. Browser compatibility fixes preserve the exact HTTPS Origin, allow omitted cookies while retaining single-use transactions and secret checks, and permit the fixed ChatGPT callback in the form CSP.
 
-Allow the authorization form to complete when browser privacy settings omit the session cookie. Exact HTTPS Origin, same-origin Fetch Metadata when supplied, high-entropy single-use transaction, login secret, static OAuth client and PKCE remain required; a present mismatching cookie is still rejected. Added synthetic regression tests for missing cookie, mismatching cookie and cross-site submission. Live authorization retry required.
-
-Corrected the authorization form response Referrer-Policy to strict-origin so HTTPS browser form submissions preserve the Origin header; all other responses retain no-referrer. Exact origin and nonce/cookie validation remain enforced. Added a regression assertion for the response header and rejection of null origins. Live OAuth retry required.
-
-Added the dependency-free, private, read-only MCP Worker template and synthetic SQLite tests on a dedicated branch. It reads the current list, pending products and recent history from the existing schema, with independent OAuth credentials and a separate authorization D1 database. Android, existing Worker and shopping tables are unchanged. Node 24 syntax and local OAuth/read-only tests passed. Live D1, Cloudflare Free CPU limits, ChatGPT OAuth/protocol compatibility and security review remain pending. No production deployment. See servidor/mcp/README.md for staged setup and revocation.
+Node 24 synthetic tests cover OAuth discovery, PKCE, client authentication, replay, refresh rotation, expiry, browser response headers, read-only tools and bounded arguments. The repository test script now runs the MCP suite. Existing Android, original Worker and shopping tables are unchanged. No private endpoints, codes or shopping contents are recorded. No production deployment by this repository change. Independent OAuth security review, free-plan CPU usage, rate limiting, live populated history and refresh-token renewal remain pending. See servidor/mcp/README.md for staged setup and revocation.
 
 ## Worker 2.10
 

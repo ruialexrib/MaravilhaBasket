@@ -8,3 +8,4 @@ java -cp "$temp" pt.ruialexrib.maravilhabasket.ServerAddressTest
 java -cp "$temp" pt.ruialexrib.maravilhabasket.UpdatePolicyTest
 java -ea -cp "$temp" pt.ruialexrib.maravilhabasket.BasketActionsTest
 (cd servidor && node test.mjs)
+node servidor/mcp/test.mjs
