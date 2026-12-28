@@ -20,7 +20,7 @@ Developed by [Rui Ribeiro](https://github.com/ruialexrib)
 
 </div>
 
-Type or dictate items in European Portuguese, share the list with your family and tick things off as you shop. GroqCloud can suggest groceries you often buy and group them by category. Both features are optional.
+Type or dictate items in European Portuguese, share the list with your family and tick things off as you shop. GroqCloud can suggest groceries you often buy and group them by category. Both features are optional. An [optional read-only ChatGPT integration](#connect-chatgpt-optional-mcp) can consult the list and recent shopping history.
 
 <img src="docs/assets/maravilhabasket-tour.gif" width="912" alt="Android 2.16 walkthrough from AI suggestions and category changes to checking off purchases, carrying coffee over and reviewing the trip in history.">
 
@@ -83,3 +83,66 @@ One person sets this up once per family. The Worker runs the API and D1 stores t
 6. **Connect the family.** Share the Worker URL and the code in `Family.txt` privately with family members. Keep `Administrator.txt` for the administrator. Never commit any of the three generated files. Follow [Get started](#get-started) on each phone.
 
 [Server setup and security](docs/SETUP.md) · [Backups and recovery](docs/SETUP.md#export-and-recovery) · [Build with Docker](docs/COMPILAR.md)
+
+
+## Connect ChatGPT (optional MCP)
+
+MaravilhaBasket MCP is an independent, experimental, read-only Cloudflare Worker. ChatGPT can consult the current list, pending products and recent shopping history. It cannot add, mark or delete products. No APK update or change to the original API is required.
+
+### Set up MCP for a new family database on Cloudflare
+
+1. **Set up the family server first.** Follow [Set up a new family server on Cloudflare](#set-up-a-new-family-server-on-cloudflare). Create the shopping database, bind it to the original Worker as `DB`, deploy its private code and sign in once through Android so the shopping tables are initialized. For a test installation, add only synthetic products. If the family already has a working server, reuse its shopping database instead of creating or resetting it.
+2. **Create the authorization database.** In the [Cloudflare dashboard](https://dash.cloudflare.com/), open **D1 SQL Database → Create database**. Name the new empty database, for example `family-shopping-mcp-auth`. The MCP Worker creates its authorization tables automatically. This database must be separate from the shopping database.
+3. **Create a second Worker.** Open **Workers & Pages → Create application**, choose **Hello World**, name it (for example `maravilhabasket-mcp`) and select **Deploy**. Do not overwrite the original family Worker.
+4. **Add both D1 bindings.** Select the new Worker, open **Bindings → Add binding → D1 database**, and configure:
+
+   | Variable name | D1 database |
+   | --- | --- |
+   | `DB` | Shopping database from step 1 |
+   | `AUTH_DB` | Separate authorization database from step 2 |
+
+5. **Generate two independent private secrets.** Use a trusted local password manager or run this command twice on a machine with OpenSSL:
+
+   ```sh
+   openssl rand -hex 32
+   openssl rand -hex 32
+   ```
+
+   On Windows, PowerShell can generate the two values without OpenSSL:
+
+   ```powershell
+   $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+   1..2 | ForEach-Object {
+       $bytes = New-Object byte[] 32
+       $rng.GetBytes($bytes)
+       [BitConverter]::ToString($bytes).Replace("-", "").ToLower()
+   }
+   $rng.Dispose()
+   ```
+
+   Keep both 64-character hexadecimal strings private and distinct.
+6. **Configure runtime variables.** In the new Worker's **Settings → Runtime variables and secrets**, add these variables under **Production**:
+
+   | Type | Name | Value |
+   | --- | --- | --- |
+   | Text | `MCP_BASE_URL` | Exact new Worker's HTTPS origin, without a trailing slash or `/mcp` |
+   | Secret | `MCP_LOGIN_SECRET` | First generated value |
+   | Secret | `MCP_CLIENT_SECRET` | Second generated value |
+
+7. **Deploy MCP.** Open [Worker-MCP.js](servidor/mcp/Worker-MCP.js), select **Raw**, copy the entire file into the new Worker's **Edit code** editor and select **Deploy**. No Node.js or Wrangler build is needed for this Worker. Open its HTTPS origin; it should display `MaravilhaBasket MCP 0.1 | read-only`. Opening its `/mcp` path without authorization should return HTTP 401 with `{"error":"invalid_token"}`.
+8. **Connect ChatGPT.** On the web, open **Plugins → + → Add custom MCP server** (availability depends on your account). Set the name to MaravilhaBasket and configure:
+
+   | Field | Value |
+   | --- | --- |
+   | Server URL | New MCP Worker HTTPS address ending in `/mcp` |
+   | Authentication | OAuth |
+   | OAuth Client ID | `maravilhabasket-chatgpt` |
+   | OAuth Client Secret | Value of `MCP_CLIENT_SECRET` |
+
+   The allowed callback is exactly `https://chatgpt.com/connector_platform_oauth_redirect`. If ChatGPT shows another callback, stop rather than loosening the allowlist. Select **Connect**, enter `MCP_LOGIN_SECRET` on your own MaravilhaBasket authorization page and approve read access. Do not enter the family or administrator code.
+9. **Validate.** Ask ChatGPT for the current shopping list, remaining items and last shopping trip. Use synthetic data before connecting a family's actual database. An empty history is normal until a shopping trip is completed in Android.
+
+> [!IMPORTANT]
+> Keep authorization secrets and family server URLs out of Git. The MCP integration has a custom OAuth implementation and has not received an independent security audit. D1 bindings do not themselves enforce read-only access; the tools issue only fixed read queries. Monitor Cloudflare usage against free-plan limits. To revoke access, rotate `MCP_LOGIN_SECRET` or disable only the MCP Worker.
+
+[Detailed MCP setup, tests, security and revocation](servidor/mcp/README.md)

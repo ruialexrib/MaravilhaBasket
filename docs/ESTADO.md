@@ -1,5 +1,11 @@
 # Project status
 
+## Experimental MCP 0.1 (separate Worker)
+
+The owner deployed the standalone read-only MCP Worker and connected ChatGPT through OAuth on 2026-12-28. Live calls successfully returned the current shopping list, pending products, and an empty history; populated history is covered by synthetic tests only. Browser compatibility fixes preserve the exact HTTPS Origin, allow omitted cookies while retaining single-use transactions and secret checks, and permit the fixed ChatGPT callback in the form CSP.
+
+Node 24 synthetic tests cover OAuth discovery, PKCE, client authentication, replay, refresh rotation, expiry, browser response headers, read-only tools and bounded arguments. The repository test script now runs the MCP suite. Existing Android, original Worker and shopping tables are unchanged. No private endpoints, codes or shopping contents are recorded. No production deployment by this repository change. Independent OAuth security review, free-plan CPU usage, rate limiting, live populated history and refresh-token renewal remain pending. See servidor/mcp/README.md for staged setup and revocation.
+
 ## Worker 2.10
 
 Android 2.16 keeps the same API. GPT-OSS 20B and 120B use low reasoning effort, temperature 0.1 and strict JSON schemas. Other models retain JSON object mode. Category labels are validated against the family list. Requests time out after eight seconds. Suggestions fall back to local ranking during errors or cooldown. The one-day cache in mb_config stores a fingerprint and indices. Eligibility is recalculated on each request, including when saving selections.
