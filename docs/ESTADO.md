@@ -1,5 +1,9 @@
 # Project status
 
+## Experimental MCP 0.1 (separate Worker)
+
+Added the dependency-free, private, read-only MCP Worker template and synthetic SQLite tests on a dedicated branch. It reads the current list, pending products and recent history from the existing schema, with independent OAuth credentials and a separate authorization D1 database. Android, existing Worker and shopping tables are unchanged. Node 24 syntax and local OAuth/read-only tests passed. Live D1, Cloudflare Free CPU limits, ChatGPT OAuth/protocol compatibility and security review remain pending. No production deployment. See servidor/mcp/README.md for staged setup and revocation.
+
 ## Worker 2.10
 
 Android 2.16 keeps the same API. GPT-OSS 20B and 120B use low reasoning effort, temperature 0.1 and strict JSON schemas. Other models retain JSON object mode. Category labels are validated against the family list. Requests time out after eight seconds. Suggestions fall back to local ranking during errors or cooldown. The one-day cache in mb_config stores a fingerprint and indices. Eligibility is recalculated on each request, including when saving selections.
