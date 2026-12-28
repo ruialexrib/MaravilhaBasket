@@ -145,6 +145,8 @@ MaravilhaBasket MCP is an independent, experimental Cloudflare Worker, read-only
 > [!IMPORTANT]
 > Keep authorization secrets and family server URLs out of Git. The MCP integration has a custom OAuth implementation and has not received an independent security audit. D1 bindings do not themselves enforce read-only access; read tools issue only fixed queries and write tools call the original Worker through a dedicated service binding. Monitor Cloudflare usage against free-plan limits. To revoke access, rotate `MCP_LOGIN_SECRET` or disable only the MCP Worker.
 
+**Updating an existing MCP installation:** deploy the new code, then open the MaravilhaBasket plugin's Settings → Manage application → Update tools (Refresh). Start a new conversation and confirm the tool list. Reconnecting alone may retain old tool metadata.
+
 **Optional write access:** only after validating a synthetic test family, follow [the write setup guide](servidor/mcp/README.md#optional-write-access-disabled-by-default) to enroll a dedicated device, add the internal `MCP_API` service binding, enable the write flag and reauthorize the additional OAuth scope. Do not enable writes on the family installation until approved.
 
 [Detailed MCP setup, tool reference, tests, security and revocation](servidor/mcp/README.md)

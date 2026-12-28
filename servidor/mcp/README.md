@@ -52,8 +52,21 @@ Do not configure the following on the family server until the owner has explicit
    Remove-Variable family,device,body
    ```
 
+   **Dashboard-only alternative:** Open the original family's Worker (not MCP) in **Edit code → HTTP** and send a single `POST` to its `/lista` path. Set `Content-Type: application/json` and `X-Cesto` to the current family code. Use a new UUID and a privately generated 64-character lowercase hex secret in the JSON body:
+
+   ```json
+   {
+     "op": "enroll",
+     "id": "<new UUID>",
+     "name": "MaravilhaBasket MCP",
+     "secret": "<private 64-character hexadecimal device secret>"
+   }
+   ```
+
+   HTTP 200 with an empty JSON array indicates enrollment succeeded. Do not edit/deploy the original Worker's code. Ensure the request targets the intended family environment, clear the private request fields afterward, and never publish or share credentials. If the family code is lost, check the private `Family.txt` or use **Administração → Renovar código da família** in Android (changes the family code for future sign-ins but preserves existing enrolled sessions). Do not select **Revogar todas as sessões**. Revoke any device credential exposed in a chat or example and enroll a new private one before production.
+
 3. In **Settings → Runtime variables and secrets**, add secret `MCP_DEVICE_SECRET` with that exact enrolled device secret and text variable `MCP_ENABLE_WRITE` with value `true`. Save and deploy the MCP Worker. Its root now shows `MaravilhaBasket MCP 0.2 | read and optional write`.
-4. Refresh the plugin's tools and reconnect ChatGPT. Authorize the new `shopping:read shopping:write` scope only if you intend to allow changes. The consent page explicitly describes write access. Old read-only tokens cannot execute writes, including via refresh-token scope escalation.
+4. In ChatGPT Plugins, select MaravilhaBasket → Settings → Manage application → Update tools (Refresh). Start a new conversation with the plugin and verify all eleven tools are discovered. Reconnection alone does not necessarily refresh metadata. Authorize the new `shopping:read shopping:write` scope only if you intend to allow changes. The consent page explicitly describes write access when the write scope is requested. If it only offers read access, complete the connection and request an explicitly confirmed write on the test family to trigger the additional scope challenge. Verify that both scopes were granted before actual use. Old read-only tokens cannot execute writes, including via refresh-token scope escalation.
 5. On the test family, try adding, checking, removing and finishing a list. Confirm every intended action, and review the exact items affected. Verify the app sees the same state and that an outdated finish snapshot is rejected. Test with and without carrying pending items before connecting actual family data.
 
 Each write requires `confirm: true`, explicit user confirmation in the conversation, and a write-authorized token. Destructive tool annotations request host confirmation; they are not proof of human consent. `add_item` additionally requires a unique request UUID, reused only for an identical retry while the item exists. `remove_item` checks the ID, exact current name and status. `check_item` sets an explicit purchased status. `finish_shopping` requires a snapshot from the complete current list (maximum 100 items), at least one purchased item, and an explicit array of all pending item IDs to carry forward. Any unlisted pending item is discarded on finish. Larger lists and zero-purchase finishes must be handled in Android. The original API handles snapshots, conflicts and backups. If a request fails ambiguously, refresh the list before retrying.
@@ -71,7 +84,7 @@ To disable writes immediately, set `MCP_ENABLE_WRITE` to `false` and deploy. Rot
 
 ## Tests
 
-Run `node servidor/mcp/test.mjs` with Node.js 24, or run the standard repository test command `docker compose run --rm --build test` (which includes the MCP tests). Uses separate in-memory SQLite databases with synthetic records. Tests OAuth discovery, origin/callback checks, PKCE, client authentication, code replay, token rotation and expiration, seven read-only tools, pagination, invalid arguments, read-only isolation, scoped writes through the actual original Worker, confirmation, duplicate add retry, stale snapshots, carry-over, and disabling writes. The 0.1 live connection check succeeded. The 0.2 tools, write scope, service binding, free-plan CPU usage and actual ChatGPT consent have not been tested remotely; independent OAuth review and live refresh-token renewal still require verification.
+Run `node servidor/mcp/test.mjs` with Node.js 24, or run the standard repository test command `docker compose run --rm --build test` (which includes the MCP tests). Uses separate in-memory SQLite databases with synthetic records. Tests OAuth discovery, origin/callback checks, PKCE, client authentication, code replay, token rotation and expiration, seven read-only tools, pagination, invalid arguments, read-only isolation, scoped writes through the actual original Worker, confirmation, duplicate add retry, stale snapshots, carry-over, and disabling writes. The 0.1 live connection check succeeded. On 2026-12-28 the owner reported successful 0.2 device enrollment (HTTP 200) and write-enabled Worker status; ChatGPT then discovered all eleven tools after refreshing metadata. The connected OAuth grant still contained only shopping:read. Actual write consent and execution, remote service-binding calls, free-plan CPU usage, independent OAuth review and live refresh-token renewal remain to be verified. No shopping writes were performed during this validation.
 
 References:
 - https://developers.openai.com/plugins/build/auth
