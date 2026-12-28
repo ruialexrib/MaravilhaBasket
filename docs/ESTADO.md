@@ -1,5 +1,11 @@
 # Project status
 
+## Experimental MCP 0.2
+
+Added seven read tools in total (new product history search, frequencies, shopping statistics, categories) and four optional write tools (add, remove, check, finish). Writes are off by default, require distinct OAuth write scope, explicit confirmation, a dedicated enrolled device, and a service binding to the original Worker. Existing read tokens remain valid; no scope escalation on refresh. Finish validates the complete bounded list snapshot, requires purchased items and explicit pending carry IDs; original API retains conflict/backup behavior. No Android changes, original Worker modifications or shopping schema migrations.
+
+Node 24 synthetic tests passed for all tools, actual original Worker service integration, authorization, read-only isolation, confirmations, retry, stale snapshots, carry-over and write disabling. The new deployment, OAuth write consent, Cloudflare CPU limits, live history and independent security review remain unverified. No production writes or deployment performed. See servidor/mcp/README.md.
+
 ## Experimental MCP 0.1 (separate Worker)
 
 The owner deployed the standalone read-only MCP Worker and connected ChatGPT through OAuth on 2026-12-28. Live calls successfully returned the current shopping list, pending products, and an empty history; populated history is covered by synthetic tests only. Browser compatibility fixes preserve the exact HTTPS Origin, allow omitted cookies while retaining single-use transactions and secret checks, and permit the fixed ChatGPT callback in the form CSP.

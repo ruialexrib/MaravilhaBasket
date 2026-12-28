@@ -20,7 +20,7 @@ Developed by [Rui Ribeiro](https://github.com/ruialexrib)
 
 </div>
 
-Type or dictate items in European Portuguese, share the list with your family and tick things off as you shop. GroqCloud can suggest groceries you often buy and group them by category. Both features are optional. An [optional read-only ChatGPT integration](#connect-chatgpt-optional-mcp) can consult the list and recent shopping history.
+Type or dictate items in European Portuguese, share the list with your family and tick things off as you shop. GroqCloud can suggest groceries you often buy and group them by category. Both features are optional. An [optional ChatGPT integration (read-only by default)](#connect-chatgpt-optional-mcp) can consult the list and recent shopping history.
 
 <img src="docs/assets/maravilhabasket-tour.gif" width="912" alt="Android 2.16 walkthrough from AI suggestions and category changes to checking off purchases, carrying coffee over and reviewing the trip in history.">
 
@@ -87,7 +87,7 @@ One person sets this up once per family. The Worker runs the API and D1 stores t
 
 ## Connect ChatGPT (optional MCP)
 
-MaravilhaBasket MCP is an independent, experimental, read-only Cloudflare Worker. ChatGPT can consult the current list, pending products and recent shopping history. It cannot add, mark or delete products. No APK update or change to the original API is required.
+MaravilhaBasket MCP is an independent, experimental Cloudflare Worker, read-only by default. ChatGPT can consult the current list, pending products, recent shopping history, product searches, frequencies, statistics and categories. Optional write access can add, remove, mark and finish purchases through the original API after explicit authorization. No APK update or change to the original API is required.
 
 ### Set up MCP for a new family database on Cloudflare
 
@@ -129,7 +129,7 @@ MaravilhaBasket MCP is an independent, experimental, read-only Cloudflare Worker
    | Secret | `MCP_LOGIN_SECRET` | First generated value |
    | Secret | `MCP_CLIENT_SECRET` | Second generated value |
 
-7. **Deploy MCP.** Open [Worker-MCP.js](servidor/mcp/Worker-MCP.js), select **Raw**, copy the entire file into the new Worker's **Edit code** editor and select **Deploy**. No Node.js or Wrangler build is needed for this Worker. Open its HTTPS origin; it should display `MaravilhaBasket MCP 0.1 | read-only`. Opening its `/mcp` path without authorization should return HTTP 401 with `{"error":"invalid_token"}`.
+7. **Deploy MCP.** Open [Worker-MCP.js](servidor/mcp/Worker-MCP.js), select **Raw**, copy the entire file into the new Worker's **Edit code** editor and select **Deploy**. No Node.js or Wrangler build is needed for this Worker. Open its HTTPS origin; it should display `MaravilhaBasket MCP 0.2 | read-only`. Opening its `/mcp` path without authorization should return HTTP 401 with `{"error":"invalid_token"}`.
 8. **Connect ChatGPT.** On the web, open **Plugins → + → Add custom MCP server** (availability depends on your account). Set the name to MaravilhaBasket and configure:
 
    | Field | Value |
@@ -143,6 +143,8 @@ MaravilhaBasket MCP is an independent, experimental, read-only Cloudflare Worker
 9. **Validate.** Ask ChatGPT for the current shopping list, remaining items and last shopping trip. Use synthetic data before connecting a family's actual database. An empty history is normal until a shopping trip is completed in Android.
 
 > [!IMPORTANT]
-> Keep authorization secrets and family server URLs out of Git. The MCP integration has a custom OAuth implementation and has not received an independent security audit. D1 bindings do not themselves enforce read-only access; the tools issue only fixed read queries. Monitor Cloudflare usage against free-plan limits. To revoke access, rotate `MCP_LOGIN_SECRET` or disable only the MCP Worker.
+> Keep authorization secrets and family server URLs out of Git. The MCP integration has a custom OAuth implementation and has not received an independent security audit. D1 bindings do not themselves enforce read-only access; read tools issue only fixed queries and write tools call the original Worker through a dedicated service binding. Monitor Cloudflare usage against free-plan limits. To revoke access, rotate `MCP_LOGIN_SECRET` or disable only the MCP Worker.
 
-[Detailed MCP setup, tests, security and revocation](servidor/mcp/README.md)
+**Optional write access:** only after validating a synthetic test family, follow [the write setup guide](servidor/mcp/README.md#optional-write-access-disabled-by-default) to enroll a dedicated device, add the internal `MCP_API` service binding, enable the write flag and reauthorize the additional OAuth scope. Do not enable writes on the family installation until approved.
+
+[Detailed MCP setup, tool reference, tests, security and revocation](servidor/mcp/README.md)

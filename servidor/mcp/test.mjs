@@ -1,19 +1,21 @@
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import worker from './Worker-MCP.js';
+import original from '../worker/index.js';
+import {createHash} from 'node:crypto';
 class D1 {
   constructor(){this.sql=new DatabaseSync(':memory:');this.log=[];}
   prepare(sql){
     const db=this;let args=[];
     return {bind(...v){args=v;return this;},
-      async run(){db.log.push(sql);return {meta:db.sql.prepare(sql).run(...args)};},
+      async run(){db.log.push(sql);const stmt=db.sql.prepare(sql);return stmt.columns().length?{results:stmt.all(...args)}:{meta:stmt.run(...args)};},
       async first(){db.log.push(sql);return db.sql.prepare(sql).get(...args)||null;},
       async all(){db.log.push(sql);return {results:db.sql.prepare(sql).all(...args)};}};
   }
   async batch(statements){this.sql.exec('BEGIN');try{const results=[];for(const s of statements)results.push(await s.run());this.sql.exec('COMMIT');return results;}catch(e){this.sql.exec('ROLLBACK');throw e;}}
 }
 const db=new D1(),auth=new D1();
-db.sql.exec("CREATE TABLE items(id TEXT PRIMARY KEY,name TEXT,done INTEGER,addedAt INTEGER); CREATE TABLE trips(id TEXT PRIMARY KEY,stamp INTEGER,contents TEXT); INSERT INTO items VALUES('1','Milk',0,1),('2','Rice',1,2),('3','Bread',0,3);");
+db.sql.exec("CREATE TABLE items(id TEXT PRIMARY KEY,name TEXT,done INTEGER,addedAt INTEGER); CREATE TABLE trips(id TEXT PRIMARY KEY,stamp INTEGER,contents TEXT); CREATE TABLE mb_categories(k TEXT PRIMARY KEY,label TEXT NOT NULL); INSERT INTO mb_categories VALUES('test','Test category'); INSERT INTO items VALUES('1','Milk',0,1),('2','Rice',1,2),('3','Bread',0,3);");
 db.sql.prepare('INSERT INTO trips VALUES(?,?,?)').run('1',1760000000000,JSON.stringify([{name:'Coffee',done:1,addedAt:123},{name:'Tea',done:0}]));
 const base='https://basket.example.com', resource=base+'/mcp', redirect='https://chatgpt.com/connector_platform_oauth_redirect';
 const env={DB:db,AUTH_DB:auth,MCP_BASE_URL:base,MCP_LOGIN_SECRET:'a'.repeat(64),MCP_CLIENT_SECRET:'b'.repeat(64)};
@@ -54,7 +56,7 @@ const issued=await (await post('/oauth/token',tokenData)).json();assert.ok(issue
 assert.equal((await post('/oauth/token',tokenData)).status,400);
 const token=issued.access_token;
 assert.equal((await (await mcp(req('initialize',{protocolVersion:'2025-11-25'}),token)).json()).result.protocolVersion,'2025-11-25');
-const defs=(await (await mcp(req('tools/list'),token)).json()).result.tools;assert.equal(defs.length,3);assert.ok(defs.every(t=>t.annotations.readOnlyHint));
+const defs=(await (await mcp(req('tools/list'),token)).json()).result.tools;assert.equal(defs.length,7);assert.ok(defs.every(t=>t.annotations.readOnlyHint));
 const call=async(name,args={})=>await (await mcp(req('tools/call',{name,arguments:args}),token)).json();
 const result=async(...a)=>JSON.parse((await call(...a)).result.content[0].text);
 assert.equal((await result('get_shopping_list')).items.length,3);
@@ -64,12 +66,79 @@ const trips=await result('get_shopping_history');assert.equal(trips.trips[0].ite
 assert.equal((await call('get_shopping_list',{limit:101})).error.code,-32602);
 assert.equal((await call('get_shopping_list',{sql:'DROP TABLE items'})).error.code,-32602);
 assert.equal((await call('delete_item')).error.code,-32602);
+const found=await result('search_product_history',{query:'coffee'});assert.equal(found.matches[0].name,'Coffee');assert.equal((await result('search_product_history',{query:'Tea'})).matches.length,0);
+assert.deepEqual((await result('get_frequent_products')).products.map(x=>[x.name,x.tripCount,x.occurrences]),[['Coffee',1,1]]);
+const summary=await result('get_shopping_stats');assert.equal(summary.current.total,3);assert.equal(summary.history.purchased,1);assert.equal(summary.history.pending,1);
+assert.ok((await result('get_categories')).categories.includes('Test category'));
+assert.equal((await call('search_product_history',{})).error.code,-32602);
+assert.equal((await call('add_item',{name:'Egg',request_id:crypto.randomUUID(),confirm:true})).result.isError,true);
+assert.equal((await fetch('/oauth/authorize?'+form({...params,scope:'shopping:read shopping:write'}))).status,400);
 const refreshData={...client,grant_type:'refresh_token',refresh_token:issued.refresh_token,resource};
 const refreshed=await (await post('/oauth/token',refreshData)).json();assert.ok(refreshed.access_token);
 assert.equal((await post('/oauth/token',refreshData)).status,400);
 auth.sql.exec("UPDATE mb_mcp_grants SET expires=0 WHERE kind='access'");
 assert.equal((await mcp(req('tools/list'),refreshed.access_token)).status,401);
-assert.ok(db.log.every(s=>/^SELECT\b/i.test(s)));
+assert.ok(db.log.every(s=>/^(SELECT\b|WITH recent AS \(SELECT)/i.test(s)));
 assert.equal(db.sql.prepare('SELECT count(*) n FROM items').get().n,3);
 assert.equal(db.sql.prepare('SELECT count(*) n FROM trips').get().n,1);
-console.log('PASS: OAuth discovery, origin/redirect checks, PKCE, client auth, code replay, token rotation/expiry, three read-only tools, pagination, invalid arguments and no shopping DB writes.');
+console.log('PASS: OAuth discovery, origin/redirect checks, PKCE, client auth, code replay, token rotation/expiry, seven read-only tools, pagination, invalid arguments and no shopping DB writes.');
+
+
+// Integration with the actual original Worker using isolated synthetic data and a dedicated device.
+const writeDb=new D1();
+const family='c'.repeat(24),admin='d'.repeat(48),device='e'.repeat(64);
+const hash=x=>createHash('sha256').update(x).digest('hex');
+const originalEnv={DB:writeDb,INITIAL_HASH:hash(family),ADMIN_HASH:hash(admin)};
+const enrolled=await original.fetch(new Request('https://example.test/lista',{method:'POST',headers:{'X-Cesto':family},body:JSON.stringify({op:'enroll',id:crypto.randomUUID(),name:'MCP synthetic test',secret:device})}),originalEnv);
+assert.equal(enrolled.status,200);
+env.DB=writeDb;
+env.MCP_ENABLE_WRITE='true';
+env.MCP_DEVICE_SECRET=device;
+let apiCalls=0;
+env.MCP_API={fetch(r){apiCalls++;assert.equal(new URL(r.url).pathname,'/lista');assert.equal(r.headers.get('X-Device'),device);return original.fetch(r,originalEnv);}};
+const BOTH='shopping:read shopping:write';
+const makeToken=async(scope)=>{
+  const l=await fetch('/oauth/authorize?'+form({...params,scope}));assert.equal(l.status,200);
+  const html=await l.text();assert.ok(html.includes(scope===BOTH?'Autorizar leitura e escrita':'Autorizar acesso de leitura'));
+  const cookie=l.headers.get('set-cookie').split(';')[0],nonce=cookie.split('=')[1];
+  const g=await post('/oauth/authorize',{nonce,password:env.MCP_LOGIN_SECRET,decision:'allow'},{Origin:base,Cookie:cookie});assert.equal(g.status,303);
+  const code=new URL(g.headers.get('location')).searchParams.get('code');
+  const data={...tokenData,code,scope};
+  if(scope!==BOTH)assert.equal((await post('/oauth/token',{...data,scope:BOTH})).status,400);
+  const t=await (await post('/oauth/token',data)).json();assert.equal(t.scope,scope);return t;
+};
+const ro=await makeToken('shopping:read');
+const rw=await makeToken(BOTH);
+const writeDefs=(await (await mcp(req('tools/list'),rw.access_token)).json()).result.tools;
+assert.equal(writeDefs.length,11);assert.equal(writeDefs.filter(t=>t.annotations.readOnlyHint===false).length,4);
+const callAs=async (t,name,args={})=>(await (await mcp(req('tools/call',{name,arguments:args}),t.access_token)).json());
+const write=async(name,args)=>await callAs(rw,name,args);
+const dataOf=r=>JSON.parse(r.result.content[0].text);
+const bread=crypto.randomUUID(),rice=crypto.randomUUID(),tea=crypto.randomUUID();
+const add=(name,request_id)=>({name,request_id,confirm:true});
+assert.ok((await callAs(ro,'add_item',add('Bread',bread))).result.isError);
+assert.equal((await write('add_item',{name:'Bread',request_id:bread,confirm:false})).error.code,-32602);
+assert.equal(apiCalls,0);
+assert.equal(dataOf(await write('add_item',add('Bread',bread))).item.name,'Bread');
+assert.equal(dataOf(await write('add_item',add('Bread',bread))).alreadyPresent,true);
+assert.ok((await write('add_item',add('Different',bread))).result.isError);
+assert.equal(dataOf(await write('add_item',add('Rice',rice))).ok,true);
+assert.equal(dataOf(await write('add_item',add('Tea',tea))).ok,true);
+assert.equal(dataOf(await write('check_item',{id:rice,purchased:true,confirm:true})).item.purchased,true);
+assert.equal(dataOf(await write('check_item',{id:rice,purchased:true,confirm:true})).alreadySet,true);
+assert.ok((await write('remove_item',{id:tea,name:'Wrong name',purchased:false,confirm:true})).result.isError);
+assert.equal(dataOf(await write('remove_item',{id:tea,name:'Tea',purchased:false,confirm:true})).ok,true);
+const firstList=dataOf(await write('get_shopping_list',{limit:100}));assert.equal(firstList.items.length,2);
+assert.ok((await write('finish_shopping',{snapshot:'z'.repeat(43),carry_ids:[bread],confirm:true})).result.isError);
+assert.ok((await write('finish_shopping',{snapshot:firstList.snapshot,carry_ids:[rice],confirm:true})).result.isError);
+assert.equal(dataOf(await write('finish_shopping',{snapshot:firstList.snapshot,carry_ids:[bread],confirm:true})).purchased,1);
+const remaining=dataOf(await write('get_shopping_list',{limit:100}));assert.equal(remaining.items.length,1);assert.equal(remaining.items[0].id,bread);
+assert.ok((await write('finish_shopping',{snapshot:firstList.snapshot,carry_ids:[bread],confirm:true})).result.isError);
+const history=dataOf(await write('get_shopping_history',{limit:1}));assert.equal(history.trips[0].items.find(x=>x.name==='Rice').purchased,true);
+assert.equal(dataOf(await write('get_frequent_products',{})).products[0].name,'Rice');
+assert.equal((await post('/oauth/token',{...client,grant_type:'refresh_token',refresh_token:ro.refresh_token,resource,scope:BOTH})).status,400);
+const before=apiCalls;
+env.MCP_ENABLE_WRITE='false';
+assert.ok((await write('add_item',add('Disabled',crypto.randomUUID()))).result.isError);
+assert.equal(apiCalls,before);
+console.log('PASS: write scopes, API device enrollment, confirmations, add retry, remove/check, finish snapshot conflict, carry-over, history, stats, disable writes.');
