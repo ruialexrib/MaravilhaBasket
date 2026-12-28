@@ -2,6 +2,8 @@
 
 ## Experimental MCP 0.1 (separate Worker)
 
+Allow the exact stable ChatGPT OAuth callback in the authorization form CSP. Some browsers apply form-action to redirects after a form submission; the previous self-only policy could block the successful 303 callback after the single-use grant had been consumed. The approved callback is still fixed and validated by server-side OAuth checks. Added a CSP regression assertion; the Node 24 SQLite suite passed. A real Chromium test could not launch because the executable was unavailable. Live connection retry required.
+
 Allow the authorization form to complete when browser privacy settings omit the session cookie. Exact HTTPS Origin, same-origin Fetch Metadata when supplied, high-entropy single-use transaction, login secret, static OAuth client and PKCE remain required; a present mismatching cookie is still rejected. Added synthetic regression tests for missing cookie, mismatching cookie and cross-site submission. Live authorization retry required.
 
 Corrected the authorization form response Referrer-Policy to strict-origin so HTTPS browser form submissions preserve the Origin header; all other responses retain no-referrer. Exact origin and nonce/cookie validation remain enforced. Added a regression assertion for the response header and rejection of null origins. Live OAuth retry required.

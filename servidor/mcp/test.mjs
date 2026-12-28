@@ -35,6 +35,7 @@ assert.equal((await fetch('/oauth/authorize?'+form({...params,redirect_uri:'http
 const login=await fetch('/oauth/authorize?'+form(params));
 assert.equal(login.status,200);
 assert.equal(login.headers.get('referrer-policy'),'strict-origin');
+assert.ok(login.headers.get('content-security-policy').includes("form-action 'self' https://chatgpt.com/connector_platform_oauth_redirect;"));
 const cookie=login.headers.get('set-cookie').split(';')[0],nonce=cookie.split('=')[1];
 assert.equal((await post('/oauth/authorize',{nonce,password:env.MCP_LOGIN_SECRET,decision:'allow'},{Cookie:cookie,Origin:'https://evil.example'})).status,403);
 assert.equal((await post('/oauth/authorize',{nonce,password:env.MCP_LOGIN_SECRET,decision:'allow'},{Cookie:cookie,Origin:'null'})).status,403);
