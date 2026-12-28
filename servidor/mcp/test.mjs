@@ -34,8 +34,10 @@ assert.equal((await (await fetch('/.well-known/oauth-authorization-server')).jso
 assert.equal((await fetch('/oauth/authorize?'+form({...params,redirect_uri:'https://evil.example/'}))).status,400);
 const login=await fetch('/oauth/authorize?'+form(params));
 assert.equal(login.status,200);
+assert.equal(login.headers.get('referrer-policy'),'strict-origin');
 const cookie=login.headers.get('set-cookie').split(';')[0],nonce=cookie.split('=')[1];
 assert.equal((await post('/oauth/authorize',{nonce,password:env.MCP_LOGIN_SECRET,decision:'allow'},{Cookie:cookie,Origin:'https://evil.example'})).status,403);
+assert.equal((await post('/oauth/authorize',{nonce,password:env.MCP_LOGIN_SECRET,decision:'allow'},{Cookie:cookie,Origin:'null'})).status,403);
 const grant=await post('/oauth/authorize',{nonce,password:env.MCP_LOGIN_SECRET,decision:'allow'},{Cookie:cookie,Origin:base});
 assert.equal(grant.status,303);
 const location=new URL(grant.headers.get('location'));

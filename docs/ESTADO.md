@@ -2,6 +2,8 @@
 
 ## Experimental MCP 0.1 (separate Worker)
 
+Corrected the authorization form response Referrer-Policy to strict-origin so HTTPS browser form submissions preserve the Origin header; all other responses retain no-referrer. Exact origin and nonce/cookie validation remain enforced. Added a regression assertion for the response header and rejection of null origins. Live OAuth retry required.
+
 Added the dependency-free, private, read-only MCP Worker template and synthetic SQLite tests on a dedicated branch. It reads the current list, pending products and recent history from the existing schema, with independent OAuth credentials and a separate authorization D1 database. Android, existing Worker and shopping tables are unchanged. Node 24 syntax and local OAuth/read-only tests passed. Live D1, Cloudflare Free CPU limits, ChatGPT OAuth/protocol compatibility and security review remain pending. No production deployment. See servidor/mcp/README.md for staged setup and revocation.
 
 ## Worker 2.10
