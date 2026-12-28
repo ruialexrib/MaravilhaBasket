@@ -102,7 +102,12 @@ async function authorize(r,c,u) {
   if(r.headers.get('Origin')!==c.base)return plain('Pedido inválido.',403);
   let p;try{p=new URLSearchParams(await body(r,'application/x-www-form-urlencoded',4096));}catch{return plain('Pedido inválido.',400);}
   const nonce=p.get('nonce')||'', cookie=(r.headers.get('Cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('__Host-mb_mcp='))?.slice('__Host-mb_mcp='.length);
-  if(!eq(nonce,cookie))return plain('Sessão inválida.',403);
+  // Some browser privacy settings omit cookies in the authorization window.
+  // The exact Origin, one-time random server-side transaction and login secret
+  // are still required. If a browser does return a cookie, it must match.
+  if(!/^[A-Za-z0-9_-]{43}$/.test(nonce)||(cookie!==undefined&&!eq(nonce,cookie)))return plain('Sessão inválida.',403);
+  const fetchSite=r.headers.get('Sec-Fetch-Site');
+  if(fetchSite&&fetchSite!=='same-origin')return plain('Pedido inválido.',403);
   await init(c.auth);
   const a=await get(c,'login',nonce);if(!a)return plain('Sessão expirada. Volta a iniciar a ligação.',400);
   if(p.get('decision')==='deny'){if(!await consume(c,'login',nonce))return plain('Sessão expirada.',400);return redirect(c,a,{error:'access_denied'});}
