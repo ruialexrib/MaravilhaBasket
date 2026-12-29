@@ -6,15 +6,15 @@
 
 ### A shared family shopping list with optional AI suggestions.
 
-[![Version 2.16](docs/assets/version.svg)](https://github.com/ruialexrib/MaravilhaBasket/releases/tag/v2.16)
+[![Version 2.17](docs/assets/version.svg)](https://github.com/ruialexrib/maravilha-basket/releases/tag/v2.17)
 ![Android 8 or later](https://img.shields.io/badge/Android-8%2B-16835f?logo=android&logoColor=white)
 
-[![Android](https://github.com/ruialexrib/MaravilhaBasket/actions/workflows/android.yml/badge.svg)](https://github.com/ruialexrib/MaravilhaBasket/actions/workflows/android.yml)
-[![Security](https://github.com/ruialexrib/MaravilhaBasket/actions/workflows/security.yml/badge.svg)](https://github.com/ruialexrib/MaravilhaBasket/actions/workflows/security.yml)
-[![Docker](https://github.com/ruialexrib/MaravilhaBasket/actions/workflows/docker-security.yml/badge.svg)](https://github.com/ruialexrib/MaravilhaBasket/actions/workflows/docker-security.yml)
-[![Release](https://github.com/ruialexrib/MaravilhaBasket/actions/workflows/release-integrity.yml/badge.svg)](https://github.com/ruialexrib/MaravilhaBasket/actions/workflows/release-integrity.yml)
+[![Android](https://github.com/ruialexrib/maravilha-basket/actions/workflows/android.yml/badge.svg)](https://github.com/ruialexrib/maravilha-basket/actions/workflows/android.yml)
+[![Security](https://github.com/ruialexrib/maravilha-basket/actions/workflows/security.yml/badge.svg)](https://github.com/ruialexrib/maravilha-basket/actions/workflows/security.yml)
+[![Docker](https://github.com/ruialexrib/maravilha-basket/actions/workflows/docker-security.yml/badge.svg)](https://github.com/ruialexrib/maravilha-basket/actions/workflows/docker-security.yml)
+[![Release](https://github.com/ruialexrib/maravilha-basket/actions/workflows/release-integrity.yml/badge.svg)](https://github.com/ruialexrib/maravilha-basket/actions/workflows/release-integrity.yml)
 
-**[Download the latest APK](https://github.com/ruialexrib/MaravilhaBasket/releases/latest)**
+**[Download the latest APK](https://github.com/ruialexrib/maravilha-basket/releases/latest)**
 
 Developed by [Rui Ribeiro](https://github.com/ruialexrib)
 
@@ -25,6 +25,8 @@ Type or dictate items in European Portuguese, share the list with your family an
 <img src="docs/assets/maravilhabasket-tour.gif" width="912" alt="Android 2.16 walkthrough of AI suggestions, categories and shopping history, followed by a simulated ChatGPT MCP conversation that suggests a recipe and adds five ingredients after confirmation. The progress runs continuously through all 12 steps.">
 
 *Android 2.16 and ChatGPT MCP 0.2 demo with sample groceries and simulated AI and MCP responses. MCP write access is optional and requires explicit confirmation.*
+
+**Upgrading to 2.17:** install this transition release before the repository is renamed. See the [repository rename guide](docs/GITHUB.md#rename-the-existing-repository) for the rollout order.
 
 ## AI suggestions and categories
 

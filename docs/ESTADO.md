@@ -1,5 +1,13 @@
 # Project status
 
+## Android 2.17 (19) | Repository rename
+
+Prepared the move to `ruialexrib/maravilha-basket`. The updater checks release metadata and retrieves APK assets at the new GitHub API address. About opens the renamed repository. README links, badge and Git setup instructions use the new slug. The Android package, app name, APK filename convention, signature checks, Worker and D1 remain unchanged.
+
+Publish and install this signed transition release before the owner renames the existing repository. The 2.16 updater rejects metadata redirects; any device that misses the transition may require a manually installed signed APK. The new update endpoint and About link will be available after the rename. See docs/GITHUB.md for rollout and validation.
+
+Java 21 and Node 24 native tests passed (address, update policy, basket ordering, Worker and MCP). Repository policy checks on the text snapshot, Python policy tests, and diff whitespace checks passed. Docker is unavailable in this environment; the Android debug build, release signing, device upgrade and post-rename live endpoint checks remain pending. No production changes or repository rename performed.
+
 ## Experimental MCP 0.2
 
 Added seven read tools in total (new product history search, frequencies, shopping statistics, categories) and four optional write tools (add, remove, check, finish). Writes are off by default, require distinct OAuth write scope, explicit confirmation, a dedicated enrolled device, and a service binding to the original Worker. Existing read tokens remain valid; no scope escalation on refresh. Finish validates the complete bounded list snapshot, requires purchased items and explicit pending carry IDs; original API retains conflict/backup behavior. No Android changes, original Worker modifications or shopping schema migrations.
@@ -99,7 +107,7 @@ Project documentation, four Codex skills and their metadata, CI, scripts, diagno
 
 README.md now focuses on installation and everyday use. Server setup, export formats, security and development instructions moved to docs/SETUP.md. Local links checked. No application or production changes. The SVG in docs/assets/ is based on android/res/drawable/icon.xml. Check rendering on GitHub after publication.
 
-Local validation passed for Compose configuration (debug and release with dummy paths), Docker test and debug builds, 17 address checks, SQLite Worker tests and private generator filenames in an isolated container. The debug APK signature and checksum passed. No device or Excel viewer test yet. No production changes. The initial Git import uses main for the private ruialexrib/MaravilhaBasket repository. The build directory and signing materials are excluded.
+Local validation passed for Compose configuration (debug and release with dummy paths), Docker test and debug builds, 17 address checks, SQLite Worker tests and private generator filenames in an isolated container. The debug APK signature and checksum passed. No device or Excel viewer test yet. No production changes. The initial Git import uses main for the original private repository. The build directory and signing materials are excluded.
 
 ## Security work on version 2.9
 

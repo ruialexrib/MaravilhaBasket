@@ -7,7 +7,8 @@ import java.util.Locale;
 
 final class UpdatePolicy {
  static final String APP="pt.ruialexrib.maravilhabasket";
- static final String RELEASES="https://api.github.com/repos/ruialexrib/MaravilhaBasket/releases/";
+ static final String REPOSITORY="https://github.com/ruialexrib/maravilha-basket";
+ static final String RELEASES="https://api.github.com/repos/ruialexrib/maravilha-basket/releases/";
  static final int LIMIT=64*1024*1024;
  final String version,digest;
  final long id,size;

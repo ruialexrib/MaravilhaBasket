@@ -17,6 +17,12 @@ public class UpdatePolicyTest {
   p.download(new ByteArrayInputStream(data.getBytes("UTF-8")),new ByteArrayOutputStream());
  }
  public static void main(String[] args)throws Exception{
+  URI repository=URI.create(UpdatePolicy.REPOSITORY), releases=URI.create(UpdatePolicy.RELEASES);
+  require("https".equals(repository.getScheme())&&"github.com".equals(repository.getRawAuthority()));
+  require("/ruialexrib/maravilha-basket".equals(repository.getRawPath()));
+  require("https".equals(releases.getScheme())&&"api.github.com".equals(releases.getRawAuthority()));
+  require("/repos/ruialexrib/maravilha-basket/releases/".equals(releases.getRawPath()));
+  require(build("v2.17","MaravilhaBasket-2.17-release.apk",3).newerThan("2.16"));
   String name="MaravilhaBasket-2.10-release.apk";
   UpdatePolicy p=build("v2.10",name,3);
   require(p.newerThan("2.9"));
