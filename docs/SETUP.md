@@ -44,9 +44,11 @@ The APK contains no family server address. If you already have your family's Wor
 
 On 2.11, launch the release app or use the manual update check to install 2.12. On older versions, install the latest APK manually. A connection saved explicitly on the phone remains available. If the previous version relied on a built-in address, configure the server and sign in again. Save the address and codes privately before upgrading. No old credentials go to a newly configured host.
 
+Android 2.17 changes the GitHub repository address. Install it before the repository is renamed, following the [rename guide](GITHUB.md#rename-the-existing-repository). Older installations that miss the transition may require a manual signed APK update.
+
 On launch the release app checks the latest public GitHub release without credentials. A private repository, a network failure or a rate limit leaves the app usable. Retry in **Sobre → Verificar atualizações**. Debug builds skip the updater.
 
-Publish a stable tag such as `v2.12` with a single `MaravilhaBasket-2.12-release.apk` and the SHA-256 in the release notes. The app asks before downloading, verifies the GitHub asset digest, package name, newer version and matching signer, then hands off to Android. Allow installation from this source when prompted and confirm the system installer. Declining leaves the current app installed.
+Publish a stable tag such as `v2.17` with a single `MaravilhaBasket-2.17-release.apk` and the SHA-256 in the release notes. The app asks before downloading, verifies the GitHub asset digest, package name, newer version and matching signer, then hands off to Android. Allow installation from this source when prompted and confirm the system installer. Declining leaves the current app installed.
 
 ## Shopping history
 

@@ -515,7 +515,7 @@ public class Main extends Activity {
  }
  void switchTab(boolean next){if(busy){note("Aguarda a sincronização.");return;}if(past!=next){past=next;screen();}else request(past?"history":"list",null);}
  void about(){
- AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle("MaravilhaBasket "+installedVersion()).setMessage("Desenvolvido por Rui Ribeiro\nGitHub · @ruialexrib").setPositiveButton("Fechar",null).setNeutralButton("GitHub",(d,i)->{try{startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://github.com/ruialexrib")));}catch(Exception e){note("github.com/ruialexrib");}});
+ AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle("MaravilhaBasket "+installedVersion()).setMessage("Desenvolvido por Rui Ribeiro\nGitHub · @ruialexrib").setPositiveButton("Fechar",null).setNeutralButton("GitHub",(d,i)->{try{startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(UpdatePolicy.REPOSITORY)));}catch(Exception e){note(UpdatePolicy.REPOSITORY);}});
  if(UpdatePolicy.APP.equals(getPackageName()))b.setNegativeButton("Verificar atualizações",(d,i)->updates.check(true));
  b.show();}
  void viewOptions(String basket,Runnable refresh){
