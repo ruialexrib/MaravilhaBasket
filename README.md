@@ -6,7 +6,7 @@
 
 ### A shared family shopping list with optional AI suggestions.
 
-[![Version 2.19.1](docs/assets/version.svg)](https://github.com/ruialexrib/maravilha-basket/releases/tag/v2.19.1)
+[![Version 2.20](docs/assets/version.svg)](https://github.com/ruialexrib/maravilha-basket/releases/tag/v2.20)
 ![Android 8 or later](https://img.shields.io/badge/Android-8%2B-16835f?logo=android&logoColor=white)
 
 [![Android](https://github.com/ruialexrib/maravilha-basket/actions/workflows/android.yml/badge.svg)](https://github.com/ruialexrib/maravilha-basket/actions/workflows/android.yml)
@@ -26,7 +26,7 @@ Type or dictate items in European Portuguese, share the list with your family an
 
 *Android 2.16 and ChatGPT MCP 0.2 demo with sample groceries and simulated AI and MCP responses. MCP write access is optional and requires explicit confirmation.*
 
-**Upgrading to 2.19.1:** no Worker or database changes are needed when upgrading from 2.18.
+**Upgrading to Android 2.20:** back up the family data and deploy Worker 2.12 first. It adds a nullable details column automatically. Earlier items keep their original names and dates.
 
 ## AI suggestions and categories
 
@@ -51,7 +51,11 @@ Groq usage may incur charges. Use **Desativar** in the suggestions settings to r
 
 ## Shopping and history
 
-Tap the pencil to edit an item in the current basket or the red bin to remove it after confirmation. Editing requires Worker 2.11 and keeps the original addition date and purchase status. Pull down to refresh the current list or history.
+Use **+** or the pencil to set a quantity, unit and optional shared note. Press the keyboard action for a quick name-only entry. Editing preserves the original addition date and purchase status. Item notes are separate from AI prompts.
+
+Tap the red bin and confirm. **Desfazer** cancels pending removals for six seconds after the last confirmation. Leaving the app commits pending removals immediately.
+
+Under **Preferências**, select **Modo supermercado** and tap **Aplicar** for larger text and an always-on screen while shopping. Tap **Sair do modo** to restore the normal view. Pull down to refresh the current list or history.
 
 Use **Preferências** to show or hide addition dates, toggle category grouping or sort by date. Hold an item name and drag it within its group to save a custom order for that basket on your phone. Carried items keep their original addition date.
 
@@ -101,7 +105,7 @@ One person sets this up once per family. The Worker runs the API and D1 stores t
    node servidor/preparar.mjs
    ```
 
-5. **Deploy the API.** Open the private folder printed by the command. In the Worker's **Edit code** screen, replace the sample code with the contents of the generated `Worker.js` and select **Deploy**. Open the Worker's HTTPS URL in a browser and check for `MaravilhaBasket 2.11 | D1 OK`.
+5. **Deploy the API.** Open the private folder printed by the command. In the Worker's **Edit code** screen, replace the sample code with the contents of the generated `Worker.js` and select **Deploy**. Open the Worker's HTTPS URL in a browser and check for `MaravilhaBasket 2.12 | D1 OK`.
 6. **Connect the family.** Share the Worker URL and the code in `Family.txt` privately with family members. Keep `Administrator.txt` for the administrator. Never commit any of the three generated files. Follow [Get started](#get-started) on each phone.
 
 [Server setup and security](docs/SETUP.md) · [Backups and recovery](docs/SETUP.md#export-and-recovery) · [Build with Docker](docs/COMPILAR.md)

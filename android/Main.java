@@ -72,6 +72,7 @@ public class Main extends Activity {
  }
  protected void onSaveInstanceState(Bundle out){
   out.putLong("introUntil",splashEnd);
+  out.putBoolean("shopping",shopping&&page==0&&!past&&!login);
   updates.save(out);
   super.onSaveInstanceState(out);
  }
@@ -129,6 +130,7 @@ public class Main extends Activity {
  public void onCreate(Bundle b){
   super.onCreate(b);getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
   prefs=getSharedPreferences("basket_cloudflare24",0);
+  shopping=b!=null&&b.getBoolean("shopping");
   updates.restore(b);launch(b);
  }
  void loadSettings()throws Exception{
@@ -164,12 +166,14 @@ public class Main extends Activity {
   editor.apply();
  }
  void reset(){
+  handler.removeCallbacks(commitRemoval);edits.undo();edits.clear();shopping=false;
   clearBasketPreferences();
   aiEnabled=false;
   prefs.edit().remove("session").remove("id").remove("key").remove("list").remove("history").remove("admin").commit();
   key=session=deviceId="";past=false;current=new JSONArray();screen();
  }
  void menu(){
+  if(pendingRemoval())return;
   if(busy){note("Aguarda a sincronização.");return;}
   String[] entries=login?new String[]{"Administração","Sobre","Voz"}:new String[]{"Administração","Sobre","Voz","Terminar sessão"};
   new AlertDialog.Builder(this).setTitle("MaravilhaBasket").setItems(entries,(d,i)->{
@@ -183,7 +187,7 @@ public class Main extends Activity {
   if(busy){note("Aguarda a conclusão da operação.");return;}
   if(page==2&&returnAdmin)adminLogin();else screen();
  }
- @Override public void onBackPressed(){if(page!=0)goBack();else super.onBackPressed();}
+ @Override public void onBackPressed(){if(page!=0)goBack();else if(shopping)shoppingMode(false);else super.onBackPressed();}
  void panel(int which,String heading){
   page=which;
   FrameLayout frame=new FrameLayout(this);frame.setFitsSystemWindows(true);frame.setBackgroundColor(navy);
@@ -411,16 +415,46 @@ public class Main extends Activity {
   }).start();
  }
  public void onResume(){super.onResume();handler.postDelayed(timer,5000);updates.resume();}
- public void onPause(){stopRefresh();dragging=false;updates.pause();stopVoice();handler.removeCallbacks(timer);super.onPause();}
+ public void onPause(){if(edits.deferredCount()>0){handler.removeCallbacks(commitRemoval);commitRemoval.run();}stopRefresh();dragging=false;updates.pause();stopVoice();handler.removeCallbacks(timer);super.onPause();}
  int historyOffset;
  void screen(){
  screen(true);
+ }
+ boolean shopping;
+ View tabsRow,entryRow;
+ Button undoButton,optionsButton;
+ void shoppingMode(boolean enabled){
+  shopping=enabled;
+  if(enabled){
+   field.clearFocus();
+   ((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(field.getWindowToken(),0);
+  }
+  tabsRow.setVisibility(enabled?View.GONE:View.VISIBLE);
+  entryRow.setVisibility(enabled?View.GONE:View.VISIBLE);
+  optionsButton.setText(enabled?"Sair do modo":"Preferências");
+  content.setKeepScreenOn(enabled);
+  last="";try{display(current);}catch(Exception e){note("Não foi possível mostrar a lista.");}
+ }
+ boolean pendingRemoval(){
+  if(edits.deferredCount()==0)return false;
+  note("Aguarda a remoção ou toca em Desfazer.");return true;
+ }
+ final Runnable commitRemoval=new Runnable(){public void run(){
+  if(edits.deferredCount()==0)return;
+  if(busy&&!acceptsEdits){handler.postDelayed(this,250);return;}
+  edits.commitRemovals();undoButton.setVisibility(View.GONE);
+  last="";if(!busy)sendEdit();
+ }};
+ void undoRemoval(){
+  handler.removeCallbacks(commitRemoval);edits.undo();undoButton.setVisibility(View.GONE);
+  status.setText("Remoção anulada.");
+  last="";try{display(current);}catch(Exception e){request("list",null);}
  }
  void screen(boolean refresh){
  pullRefresh=null;
  int offset=page==3&&past?historyOffset:0;
  page=0;returnAdmin=false;
- login=key.isEmpty()&&session.isEmpty();last="";
+ login=key.isEmpty()&&session.isEmpty();last="";if(login||past)shopping=false;
  FrameLayout frame=new FrameLayout(this);frame.setBackgroundColor(navy);frame.setFitsSystemWindows(true);
  LinearLayout root=box(true);root.setBackgroundColor(paper);frame.addView(root);setContentView(frame);
  LinearLayout bar=box(false);bar.setBackgroundColor(navy);pad(bar,16,0);add(root,bar,-1,62,0);
@@ -442,20 +476,22 @@ public class Main extends Activity {
  field=input("Código da família");field.setSingleLine();field.setInputType(129);field.setImportantForAutofill(2);add(content,field,-1,56,18);
  add(content,btn("Entrar",jade,v->{if(busy)return;String inputCode=field.getText().toString().trim().toLowerCase(Locale.ROOT);if(!inputCode.matches("[a-f0-9]{24}")){field.setError("Confirma os 24 caracteres do código.");return;}key=inputCode;request("list",null);}),-1,52,10);
  return;}
- LinearLayout tabs=box(false);add(content,tabs,-1,46,0);
+ LinearLayout tabs=box(false);tabsRow=tabs;add(content,tabs,-1,46,0);
  tab=btn("Lista atual",past?white:navy,v->switchTab(false));history=btn("Histórico",past?navy:white,v->switchTab(true));
  add(tabs,tab,0,-1,0);add(tabs,new View(this),7,1,0);add(tabs,history,0,-1,0);
  title=label(past?"Últimas compras":"Próxima compra",23,ink,true);if(past)add(content,title,-1,-2,12);
  else{
   LinearLayout heading=box(false);heading.setGravity(Gravity.CENTER_VERTICAL);add(content,heading,-1,-2,5);
   add(heading,title,0,-2,0);
-  add(heading,btn("Preferências",white,v->viewOptions("current",()->{
-   last="";try{display(current);}catch(Exception e){request("list",null);}
-  })),-2,48,0);
+  optionsButton=btn("Preferências",white,v->{
+   if(shopping){shoppingMode(false);return;}
+   viewOptions("current",()->shoppingMode(shopping));
+  });
+  add(heading,optionsButton,-2,48,0);
  }
  add(content,status,-1,-2,3);
  if(!past){
- LinearLayout row=box(false);add(content,row,-1,52,12);
+ LinearLayout row=box(false);entryRow=row;add(content,row,-1,52,12);
  field=input(getResources().getConfiguration().screenWidthDp<400?"Artigo":"Artigo e quantidade");field.setContentDescription("Artigo e quantidade");field.setSingleLine();field.setImeOptions(6);field.setOnEditorActionListener((v,a,e)->{if(a!=6)return false;submit();return true;});
  add(row,field,0,-1,0);add(row,new View(this),6,1,0);Button voice=btn("Voz",white,v->speak());
  voice.setCompoundDrawablesWithIntrinsicBounds(0,getResources().getIdentifier("microphone","drawable",getPackageName()),0,0);
@@ -466,7 +502,7 @@ public class Main extends Activity {
   LinearLayout.LayoutParams aiLayout=new LinearLayout.LayoutParams(dp(48),-1);
   aiLayout.setMarginStart(dp(6));row.addView(aiButton,aiLayout);
   aiButton.setVisibility(aiEnabled?View.VISIBLE:View.GONE);
- add(row,new View(this),6,1,0);Button plus=btn("+",jade,v->submit());plus.setTextSize(24);plus.setContentDescription("Adicionar");add(row,plus,48,-1,0);
+ add(row,new View(this),6,1,0);Button plus=btn("+",jade,v->editItem(null,null));plus.setTextSize(24);plus.setContentDescription("Adicionar");add(row,plus,48,-1,0);
  }
  ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);
  list=box(true);scroll.addView(list);
@@ -477,8 +513,12 @@ public class Main extends Activity {
   return true;
  });
  add(content,pullRefresh,-1,0,6);
- if(!past){finishBtn=btn("Concluir compra",navy,v->choose(current,true));add(content,finishBtn,-1,50,8);}
+ if(!past){
+  undoButton=btn("Desfazer",jade,v->undoRemoval());add(content,undoButton,-1,48,5);
+  undoButton.setVisibility(View.GONE);
+  finishBtn=btn("Concluir compra",navy,v->choose(current,true));add(content,finishBtn,-1,50,8);}
  try{display(new JSONArray(read(past?"history":"list","[]")));}catch(Exception ignored){}
+ if(shopping)shoppingMode(true);
  if(offset>0)scroll.post(()->scroll.scrollTo(0,offset));
  if(refresh)request(past?"history":"list",null);
  }
@@ -486,7 +526,7 @@ public class Main extends Activity {
  void stopRefresh(){
   if(pullRefresh!=null)pullRefresh.setBusy(false);
  }
- void switchTab(boolean next){if(busy){note("Aguarda a sincronização.");return;}if(past!=next){past=next;screen();}else request(past?"history":"list",null);}
+ void switchTab(boolean next){if(pendingRemoval())return;if(busy){note("Aguarda a sincronização.");return;}if(past!=next){past=next;screen();}else request(past?"history":"list",null);}
  void about(){
  AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle("MaravilhaBasket "+installedVersion()).setMessage("Desenvolvido por Rui Ribeiro\nGitHub · @ruialexrib").setPositiveButton("Fechar",null).setNeutralButton("GitHub",(d,i)->{try{startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(UpdatePolicy.REPOSITORY)));}catch(Exception e){note(UpdatePolicy.REPOSITORY);}});
  if(UpdatePolicy.APP.equals(getPackageName()))b.setNegativeButton("Verificar atualizações",(d,i)->updates.check(true));
@@ -494,6 +534,11 @@ public class Main extends Activity {
  void viewOptions(String basket,Runnable refresh){
   if(busy&&!refreshing){note("Aguarda a sincronização.");return;}
   LinearLayout options=box(true);pad(options,18,6);
+  CheckBox mode=new CheckBox(this);
+  if(basket.equals("current")){
+   mode.setText("Modo supermercado");add(options,mode,-1,-2,0);
+   add(options,label("Texto maior, menos botões e ecrã sempre ligado enquanto compras.",14,gray,false),-1,-2,4);
+  }
   CheckBox group=new CheckBox(this);group.setText("Agrupar por categoria");
   group.setChecked(prefs.getBoolean("group."+basket,true));add(options,group,-1,-2,0);
   CheckBox showDates=new CheckBox(this);showDates.setText("Mostrar data de adição");
@@ -511,6 +556,7 @@ public class Main extends Activity {
   new AlertDialog.Builder(this).setTitle("Preferências").setView(scroll)
    .setNegativeButton("Cancelar",null).setPositiveButton("Aplicar",(d,i)->{
     prefs.edit().putBoolean("dates."+basket,showDates.isChecked()).putBoolean("custom."+basket,custom.isChecked()).putBoolean("group."+basket,group.isChecked()).putBoolean("oldest."+basket,oldest.isChecked()).apply();
+    if(basket.equals("current"))shopping=mode.isChecked();
     refresh.run();
    }).show();
  }
@@ -522,7 +568,12 @@ public class Main extends Activity {
  }
  LinearLayout datedItem(JSONObject item,TextView product,String basket){
   LinearLayout block=box(true);add(block,product,-1,-2,0);
-  if(!prefs.getBoolean("dates."+basket,true))return block;
+  String summary=ItemDetails.summary(item);
+  if(!summary.isEmpty()){
+   TextView detail=label(summary,shopping?18:15,0xff095842,false);
+   detail.setPadding(dp(product instanceof CheckBox?42:0),0,dp(4),dp(6));add(block,detail,-1,-2,0);
+  }
+  if(shopping||!prefs.getBoolean("dates."+basket,true))return block;
   TextView date=label(addedDate(item),12,gray,false);
   if(item.optLong("addedAt",-1)>=0)date.setContentDescription("Adicionado a "+date.getText());
   date.setPadding(dp(product instanceof CheckBox?42:0),0,0,dp(7));
@@ -681,30 +732,57 @@ public class Main extends Activity {
   status.setText("A guardar marcações…");
   if(!busy)sendEdit();
  }
- void editItem(String id,CheckBox product){
-  String previous=product.getText().toString();
-  EditText value=input("Artigo e quantidade");
-  value.setSingleLine();value.setText(previous);value.setSelection(previous.length());
+ void editItem(JSONObject item,CheckBox product){
+  boolean adding=item==null;
+  String previous=adding?"":item.optString("name"),before=adding?"":ItemDetails.raw(item);
+  JSONArray details=adding?new JSONArray():ItemDetails.details(item);
+  EditText value=input("Artigo");
+  value.setSingleLine();value.setText(adding?field.getText().toString():previous);value.setSelection(value.length());
   LinearLayout form=box(true);pad(form,20,8);add(form,value,-1,54,0);
-  AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Editar artigo").setView(form)
-   .setNegativeButton("Cancelar",null).setPositiveButton("Guardar",null).show();
+  add(form,label("Quantidade e unidade",15,ink,true),-1,-2,12);
+  LinearLayout line=box(false);add(form,line,-1,52,4);
+  EditText amount=input("Quantidade");amount.setContentDescription("Quantidade");
+  amount.setSingleLine();amount.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
+  amount.setKeyListener(android.text.method.DigitsKeyListener.getInstance("0123456789.,"));
+  amount.setRawInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
+  amount.setText(details.optString(0,"1").replace('.',','));amount.setSelectAllOnFocus(true);
+  amount.setGravity(Gravity.CENTER);pad(amount,2,0);
+  Button minus=btn("−",white,v->step(amount,-1)),plus=btn("+",white,v->step(amount,1));
+  minus.setContentDescription("Diminuir quantidade");plus.setContentDescription("Aumentar quantidade");
+  add(line,minus,44,48,0);add(line,amount,0,48,0);add(line,plus,44,48,0);
+  Spinner unit=new Spinner(this);unit.setContentDescription("Unidade");
+  unit.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,ItemDetails.UNITS));
+  unit.setSelection(Math.max(0,Arrays.asList(ItemDetails.UNITS).indexOf(details.optString(1))));
+  add(line,unit,94,48,0);
+  add(form,label("Notas para a família",15,ink,true),-1,-2,12);
+  EditText notes=input("Ex.: sem lactose");notes.setText(details.optString(2));notes.setMinLines(2);notes.setMaxLines(5);
+  notes.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(240)});
+  notes.setContentDescription("Notas partilhadas com a família");
+  add(form,notes,-1,-2,4);
+  ScrollView scroll=new ScrollView(this);scroll.addView(form);
+  AlertDialog dialog=new AlertDialog.Builder(this).setTitle(adding?"Adicionar artigo":"Editar artigo").setView(scroll)
+   .setNegativeButton("Cancelar",null).setPositiveButton(adding?"Adicionar":"Guardar",null).show();
   dialog.getButton(-1).setOnClickListener(v->{
-   String name=value.getText().toString().trim();
+   String name=value.getText().toString().trim(),qty=amount.getText().toString().trim().replace(',','.');
    if(name.isEmpty()||name.length()>120){value.setError("Indica um artigo com até 120 caracteres.");return;}
-   if(name.equals(previous)){dialog.dismiss();return;}
-   if(busy&&!acceptsEdits){note("Aguarda a sincronização.");return;}
-   dialog.dismiss();last="";
-   product.setText(name);
-   edits.rename(id,previous,name);
+   if(!BasketActions.validAmount(qty)){amount.setError("Indica um valor positivo até 99 999,999.");return;}
+   String detail=new JSONArray().put(new java.math.BigDecimal(qty).stripTrailingZeros().toPlainString()).put(unit.getSelectedItem().toString()).put(notes.getText().toString().trim().replace('\r',' ')).toString();
+   if(busy&&(adding||!acceptsEdits)){note("Aguarda a sincronização.");return;}
+   dialog.dismiss();
+   if(adding){
+    Map<String,String> args=new HashMap<>();args.put("name",name);args.put("details",detail);
+    request("addDetailed",args);return;
+   }
+   if(previous.equals(name)&&before.equals(detail))return;
+   last="";product.setText(name);product.setTag(detail);
+   edits.save(item.optString("id"),previous,name,before,detail);
    status.setText("A guardar o artigo…");
    if(!busy)sendEdit();
   });
-  value.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
-  value.setOnEditorActionListener((v,a,e)->{
-   if(a!=android.view.inputmethod.EditorInfo.IME_ACTION_DONE)return false;
-   dialog.getButton(-1).performClick();return true;
-  });
-  value.requestFocus();
+ }
+ void step(EditText amount,int delta){
+  String next=BasketActions.step(amount.getText().toString().replace(',','.'),delta);
+  if(next!=null){amount.setText(next.replace('.',','));amount.setSelection(amount.length());}
  }
  void sendEdit(){
   BasketActions.Edit edit=edits.next();
@@ -731,12 +809,18 @@ public class Main extends Activity {
  add(card,new View(this),6,1,0);add(card,details,-2,48,0);
  }
  }else{
- current=data;int n=0;
+ current=data;
+ if(edits.deferredCount()>0){
+  JSONArray visible=new JSONArray();
+  for(int j=0;j<data.length();j++)if(!edits.hidden(data.getJSONObject(j).optString("id")))visible.put(data.getJSONObject(j));
+  data=visible;
+ }
+ int n=0;
  for(int i=0;i<data.length();i++)n+=data.getJSONObject(i).getInt("done");
  int left=data.length()-n;finishBtn.setVisibility(data.length()==0?8:0);
  remaining=left;
  if(data.length()==0)title.setText("Próxima compra");else remainingTitle(left);
- if(data.length()==0)add(list,label("Adiciona um artigo ou toca em Voz para ditar vários.",16,gray,false),-1,-2,22);
+ if(data.length()==0)add(list,label(shopping?"O cesto está vazio. Sai do modo supermercado para adicionar artigos.":"Adiciona um artigo ou toca em Voz para ditar vários.",16,gray,false),-1,-2,22);
  boolean group=prefs.getBoolean("group.current",true);
  ArrayList<JSONObject> sorted=orderedItems(data,group,"current");
  String section="";
@@ -745,15 +829,17 @@ public class Main extends Activity {
  if(i==left){section="";add(list,label("Comprados · "+n,16,gray,true),-1,-2,15);}
  String category=o.optString("category");
  if(group&&!section.equals(category)){section=category;add(list,label(category,16,0xff095842,true),-1,-2,12);}
- CheckBox cb=new CheckBox(this);cb.setButtonTintList(android.content.res.ColorStateList.valueOf(bought?0xff13805f:gray));cb.setText(o.getString("name"));cb.setTextSize(17);cb.setTextColor(bought?gray:ink);cb.setChecked(bought);if(bought)cb.setPaintFlags(cb.getPaintFlags()|16);
+ CheckBox cb=new CheckBox(this);cb.setButtonTintList(android.content.res.ColorStateList.valueOf(bought?0xff13805f:gray));cb.setText(o.getString("name"));cb.setTextSize(shopping?22:17);cb.setTextColor(bought?gray:ink);cb.setChecked(bought);if(bought)cb.setPaintFlags(cb.getPaintFlags()|16);
  cb.setOnClickListener(v->mark(cb,id));LinearLayout itemRow=box(false);bg(itemRow,white);bg(cb,0);
- itemRow.setGravity(Gravity.CENTER_VERTICAL);cb.setMinHeight(dp(48));pad(cb,10,3);
- draggable(itemRow,cb,o,sorted,"current",group);
- add(itemRow,datedItem(o,cb,"current"),0,-2,0);addCategoryButton(itemRow,o,null);
+ itemRow.setGravity(Gravity.CENTER_VERTICAL);cb.setMinHeight(dp(shopping?68:48));pad(cb,10,3);
+ if(!shopping)draggable(itemRow,cb,o,sorted,"current",group);
+ add(itemRow,datedItem(o,cb,"current"),0,-2,0);
+ if(shopping){add(list,itemRow,-1,-2,8);continue;}
+ addCategoryButton(itemRow,o,null);
  ImageButton pencil=new ImageButton(this);
  pencil.setImageResource(getResources().getIdentifier("edit_item","drawable",getPackageName()));
  bg(pencil,0);pencil.setContentDescription("Editar "+o.getString("name"));pencil.setTooltipText("Editar artigo");
- pencil.setOnClickListener(v->editItem(id,cb));add(itemRow,pencil,48,48,0);
+ pencil.setOnClickListener(v->{if(cb.getTag()!=null){note("A guardar o artigo…");return;}editItem(o,cb);});add(itemRow,pencil,48,48,0);
  ImageButton remove=new ImageButton(this);
  remove.setImageResource(getResources().getIdentifier("remove_item","drawable",getPackageName()));
  bg(remove,0);remove.setTooltipText("Retirar artigo");
@@ -762,10 +848,13 @@ public class Main extends Activity {
   new AlertDialog.Builder(this).setTitle("Retirar «"+itemName+"»?").setMessage("O artigo vai sair da lista atual de toda a família. O histórico mantém-se.").setNegativeButton("Cancelar",null).setPositiveButton("Retirar",(dialog,which)->{
    if(busy&&!acceptsEdits){note("Aguarda a sincronização.");return;}
    last="";
-   edits.remove(id,cb.isChecked(),itemName);
+   edits.defer(id,cb.isChecked(),itemName,cb.getTag() instanceof String?(String)cb.getTag():ItemDetails.raw(o));
+   handler.removeCallbacks(commitRemoval);handler.postDelayed(commitRemoval,6000);
+   int count=edits.deferredCount();
+   undoButton.setText((count==1?"Artigo retirado":count+" artigos retirados")+" · Desfazer");
+   undoButton.setVisibility(View.VISIBLE);
    if(itemRow.getParent()==list){itemRow.setVisibility(View.GONE);if(!cb.isChecked())remainingTitle(--remaining);}
-   status.setText("A retirar artigo…");
-   if(!busy)sendEdit();
+   status.setText("Podes desfazer durante 6 segundos.");
   }).show();
  });
  remove.setContentDescription("Retirar "+o.getString("name")+" da lista atual");
@@ -774,12 +863,17 @@ public class Main extends Activity {
  last=snapshot;
  }
  void choose(JSONArray a,boolean closing){
+ if(closing&&pendingRemoval())return;
  if(closing&&busy){note("Aguarda a sincronização antes de concluir.");return;}
  ArrayList<String> labels=new ArrayList<>(),ids=new ArrayList<>();
+ ArrayList<JSONObject> choices=new ArrayList<>();
  for(int i=0;i<a.length();i++){JSONObject x=a.optJSONObject(i);if(x.optInt("done")==0){
  String name=x.optString("name");boolean exists=false;
  if(!closing)for(int j=0;j<current.length();j++)if(name.equalsIgnoreCase(current.optJSONObject(j).optString("name")))exists=true;
- if(!exists){labels.add(name);ids.add(x.optString("id"));}
+ if(!exists){
+  String detail=ItemDetails.summary(x);
+  labels.add(detail.isEmpty()?name:name+" · "+detail);ids.add(x.optString("id"));choices.add(x);
+ }
  }}
  if(!closing&&labels.isEmpty()){note("Os artigos já estão na lista atual.");return;}
  boolean[] selected=new boolean[labels.size()];Arrays.fill(selected,true);
@@ -787,16 +881,22 @@ public class Main extends Activity {
  if(labels.isEmpty())b.setMessage("Guardar esta compra no histórico e começar uma lista vazia?");
  else b.setTitle(closing?"O que passa para a próxima compra?":"Artigos em falta").setMultiChoiceItems(labels.toArray(new String[0]),selected,(d,i,on)->selected[i]=on);
  b.setNegativeButton("Cancelar",null).setPositiveButton(closing?"Concluir":"Adicionar",(d,i)->{
- JSONArray picked=new JSONArray();for(int j=0;j<selected.length;j++)if(selected[j])picked.put(closing?ids.get(j):labels.get(j));
+ JSONArray picked=new JSONArray(),info=new JSONArray();
+ for(int j=0;j<selected.length;j++)if(selected[j]){
+  JSONObject item=choices.get(j);
+  picked.put(closing?ids.get(j):item.optString("name"));
+  info.put(item.isNull("details")?JSONObject.NULL:item.optString("details"));
+ }
  Map<String,Object> args=new HashMap<>();
  if(closing){args.put("items",a);args.put("carry",picked);new AlertDialog.Builder(this).setTitle("Guardar no histórico?").setMessage("Artigos que passam para a próxima lista: "+picked.length()+". A alteração será visível para toda a família.").setPositiveButton("Guardar",(x,y)->request("finish",args)).setNegativeButton("Cancelar",null).show();}
- else if(picked.length()>0)many(picked);
+ else if(picked.length()>30)note("Seleciona até 30 artigos de cada vez.");
+ else if(picked.length()>0){args.put("names",picked);args.put("itemDetails",info);request("many",args);}
  }).show();}
  void submit(){String name=field.getText().toString().trim();if(name.isEmpty()||name.length()>120){field.setError("Indica um artigo com até 120 caracteres.");return;}request("add",Collections.singletonMap("name",name));}
  android.speech.SpeechRecognizer recognizer;
  AlertDialog listening;
  void stopVoice(){if(recognizer!=null){android.speech.SpeechRecognizer old=recognizer;recognizer=null;old.destroy();}if(listening!=null){listening.dismiss();listening=null;}}
- protected void onDestroy(){updates.close();handler.removeCallbacks(enterApp);stopVoice();super.onDestroy();}
+ protected void onDestroy(){handler.removeCallbacks(commitRemoval);updates.close();handler.removeCallbacks(enterApp);stopVoice();super.onDestroy();}
  public void onRequestPermissionsResult(int n,String[] p,int[] g){super.onRequestPermissionsResult(n,p,g);if(n==7&&!login){if(g.length>0&&g[0]==0)speak();else note("Sem acesso ao microfone. Podes escrever os artigos.");}}
  SharedPreferences voicePrefs(){return getSharedPreferences("voice_settings",MODE_PRIVATE);}
  boolean preferService(){return voicePrefs().getBoolean("useSystem",false);}
@@ -989,9 +1089,9 @@ public class Main extends Activity {
  }
  void request(String op,Map<String,?> args){
   if(busy){note("A atualizar. Tenta novamente.");return;}busy=true;
-  boolean reading=op.equals("list")||op.equals("history"),adding=op.equals("add");
+  boolean reading=op.equals("list")||op.equals("history"),adding=op.equals("add")||op.equals("addDetailed");
   refreshing=op.equals("list");
-  acceptsEdits=refreshing||op.equals("editItem")||op.equals("check")||op.equals("removeItem")||(!past&&page==0&&(adding||op.equals("many")||op.equals("pick")));
+  acceptsEdits=refreshing||op.equals("saveItem")||op.equals("check")||op.equals("removeItem")||(!past&&page==0&&(adding||op.equals("many")||op.equals("pick")));
   if(login||!reading&&!op.equals("check"))status.setText("A sincronizar…");
   if(adding||login)field.setEnabled(false);
   String access=key,existing=session;
@@ -1041,6 +1141,7 @@ public class Main extends Activity {
       sendEdit();return;
      }
      if(op.equals("finish")){
+      if(shopping)shoppingMode(false);
       if(data.length()==0)prefs.edit().remove("order.current").apply();
       note("Compra guardada no histórico.");
      }
@@ -1049,12 +1150,12 @@ public class Main extends Activity {
     });
    }catch(Exception e){runOnUiThread(()->{if(isDestroyed())return;busy=false;if(login||adding)field.setEnabled(true);if(login)key="";
     acceptsEdits=false;refreshing=false;stopRefresh();
-    if(op.equals("editItem")&&"HTTP400".equals(e.getMessage())){
-     note("Para editar artigos, atualiza o servidor para a versão 2.11.");
+    if((op.equals("saveItem")||op.equals("addDetailed"))&&"HTTP400".equals(e.getMessage())){
+     note("Para guardar os detalhes, atualiza o servidor para a versão 2.12.");
      if(edits.hasNext())sendEdit();else{try{display(current);}catch(Exception ignored){}}
      return;
     }
-    if((op.equals("editItem")||op.equals("removeItem"))&&"HTTP409".equals(e.getMessage())){
+    if((op.equals("saveItem")||op.equals("removeItem"))&&"HTTP409".equals(e.getMessage())){
      note("O artigo foi alterado ou já não está na lista.");
      if(edits.hasNext())sendEdit();else{
       try{display(current);}catch(Exception ignored){}
@@ -1063,7 +1164,7 @@ public class Main extends Activity {
      return;
     }
     if(op.equals("list")&&edits.hasNext()&&!"HTTP403".equals(e.getMessage())){sendEdit();return;}
-    if(op.equals("check")||op.equals("removeItem")||op.equals("editItem")||edits.hasNext()){
+    if(op.equals("check")||op.equals("removeItem")||op.equals("saveItem")||edits.hasNext()){
      edits.clear();
      if(!"HTTP403".equals(e.getMessage())){
       try{display(current);}catch(Exception ignored){}

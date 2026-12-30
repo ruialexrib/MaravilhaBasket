@@ -1,5 +1,15 @@
 # Project status
 
+## Android 2.20 (23) and Worker 2.12 | Item details and supermarket mode
+
+The plus button and pencil open the item form. Keyboard submission still adds a plain name. Quantities support three decimal places, eight units and shared notes up to 240 characters. Names already containing quantities remain intact. JSON export, import, recovery, history, carry-over, copying missing items and both Excel sheets preserve details. AI ranking and categorisation continue to use names, excluding the new note field.
+
+Desfazer cancels the group of pending removals within six seconds of the latest confirmation. Pausing the activity submits pending removals early. Remote changes to the name, details or purchase state invalidate a stale removal. Supermarket mode increases text and touch targets, suppresses dates and secondary actions and keeps the visible shopping screen awake. Exit with the button or Back.
+
+Before rollout, make a private backup, then deploy Worker 2.12 with the existing D1 binding and credentials. It adds a nullable items.details TEXT column on initialization. A populated value is a JSON string containing quantity, unit and note in that order. Verify a list request before installing Android 2.20. Older apps can still read names and mark items but cannot display details. For rollback, revert Android first and retain Worker 2.12. If reverting the Worker too, leave the column intact and avoid finishing or exporting baskets with older code until details support is restored.
+
+Local SQLite tests cover migration, permissions, invalid values, stale edits, removals, history and JSON round trips. Java tests cover decimal steps, deferred removals and queued edits. Docker debug build and tests passed. After an Android System UI timeout, an isolated API 33 fixture without Internet permission verified mode entry and exit, keep-screen-on, undo and saving quantity, unit and note with a synthetic backend. The locally signed APK installed over the verified 2.19.1 release on an API 33 emulator without uninstalling. No production Worker deployment or data changes. Live D1 sync, Excel rendering and visual layout on a physical phone remain unverified.
+
 ## Android 2.19.1 (22) | Category icon
 
 Removed the tinted background and top margin from the category button in current and historical baskets. It matches the transparent 48 dp edit and removal controls. Docker tests and debug and signed builds passed, including upgrade detection from 2.19. No API or database changes. Visual review on a physical phone remains pending.
