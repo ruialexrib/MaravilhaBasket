@@ -166,7 +166,7 @@ public class Main extends Activity {
   editor.apply();
  }
  void reset(){
-  stopBarcode();
+  stopBarcode();recipes.cancel();recipesEnabled=false;
   handler.removeCallbacks(commitRemoval);edits.undo();edits.clear();shopping=false;
   clearBasketPreferences();
   aiEnabled=false;
@@ -356,7 +356,7 @@ public class Main extends Activity {
  }
  void configureAI(String admin,String saved){
   LinearLayout c=box(true);pad(c,22,10);
-  add(c,label("Ao pedir sugestões, a família envia à GroqCloud os nomes e a frequência dos artigos habituais em falta. Para alterar a configuração, introduz novamente a chave.",15,ink,false),-1,-2,0);
+  add(c,label("Ao pedir sugestões, a família envia à GroqCloud os nomes e a frequência dos artigos habituais em falta. Nas receitas, envia apenas o prato e o número de pessoas. Para alterar a configuração, introduz novamente a chave.",15,ink,false),-1,-2,0);
   EditText model=input("Identificador do modelo");model.setSingleLine();model.setText(saved);add(c,model,-1,54,10);
   EditText secret=input("Chave da API GroqCloud");secret.setSingleLine();secret.setInputType(129);secret.setSaveEnabled(false);secret.setImportantForAutofill(2);add(c,secret,-1,54,8);
   ScrollView scroll=new ScrollView(this);scroll.addView(c);
@@ -497,7 +497,7 @@ public class Main extends Activity {
  add(row,field,0,-1,0);add(row,new View(this),6,1,0);Button voice=btn("Voz",white,v->speak());
  voice.setCompoundDrawablesWithIntrinsicBounds(0,getResources().getIdentifier("microphone","drawable",getPackageName()),0,0);
  pad(voice,2,4);voice.setContentDescription("Voz, ditar artigos");add(row,voice,54,-1,0);
-  aiButton=btn("IA",0xffe6f8f2,v->new AlertDialog.Builder(this).setTitle("Sugestões por IA").setMessage("Enviar à GroqCloud os nomes e a frequência dos artigos comprados pelo menos duas vezes nas últimas dez compras e que faltam na lista?").setNegativeButton("Cancelar",null).setPositiveButton("Obter sugestões",(d,i)->request("suggest",null)).show());
+  aiButton=btn("IA",0xffe6f8f2,v->aiOptions());
   aiButton.setCompoundDrawablesWithIntrinsicBounds(0,getResources().getIdentifier("sparkles","drawable",getPackageName()),0,0);
   pad(aiButton,2,4);aiButton.setContentDescription("Sugestões por IA");aiButton.setTooltipText("Sugestões por IA");
   LinearLayout.LayoutParams aiLayout=new LinearLayout.LayoutParams(dp(48),-1);
@@ -741,13 +741,13 @@ public class Main extends Activity {
  BarcodeScan scanner;
  AlertDialog lookup;
  static final int CAMERA_REQUEST=28;
- boolean canScan(){return !isDestroyed()&&!isFinishing()&&!login&&!past&&!shopping&&page==0&&!session.isEmpty();}
+ boolean canAdd(){return !isDestroyed()&&!isFinishing()&&!login&&!past&&!shopping&&page==0&&!session.isEmpty();}
  void stopBarcode(){
   if(scanner!=null)scanner.close();
   if(lookup!=null){lookup.dismiss();lookup=null;}
  }
  void startBarcode(){
-  if(!canScan()||scanner!=null||lookup!=null)return;
+  if(!canAdd()||scanner!=null||lookup!=null)return;
   if(busy&&!refreshing){note("Aguarda a sincronização.");return;}
   if(checkSelfPermission(android.Manifest.permission.CAMERA)!=0){
    requestPermissions(new String[]{android.Manifest.permission.CAMERA},CAMERA_REQUEST);return;
@@ -755,14 +755,14 @@ public class Main extends Activity {
   scanner=new BarcodeScan(this);scanner.show();
  }
  void scanFallback(String message){
-  if(!canScan())return;
+  if(!canAdd())return;
   new AlertDialog.Builder(this).setTitle(message).setItems(new String[]{"Introduzir manualmente","Adicionar por voz"},(d,i)->{
-   if(!canScan())return;
+   if(!canAdd())return;
    if(i==0)editItem(null,null);else speak();
   }).setNegativeButton("Cancelar",null).show();
  }
  void lookupBarcode(String code){
-  if(!canScan())return;
+  if(!canAdd())return;
   AlertDialog wait=new AlertDialog.Builder(this).setTitle("A procurar o produto…")
    .setMessage("A consultar o Open Food Facts.").setNegativeButton("Cancelar",null).create();
   lookup=wait;wait.setOnDismissListener(d->{if(lookup==wait)lookup=null;});wait.show();
@@ -773,7 +773,7 @@ public class Main extends Activity {
    catch(Exception e){error="Não foi possível consultar o Open Food Facts";}
    final String name=result,message=error;
    runOnUiThread(()->{
-    if(lookup!=wait||!wait.isShowing()||!canScan())return;
+    if(lookup!=wait||!wait.isShowing()||!canAdd())return;
     lookup=null;wait.dismiss();
     if(name.isEmpty())scanFallback(message);else editItem(null,null,name);
    });
@@ -949,7 +949,7 @@ public class Main extends Activity {
  android.speech.SpeechRecognizer recognizer;
  AlertDialog listening;
  void stopVoice(){if(recognizer!=null){android.speech.SpeechRecognizer old=recognizer;recognizer=null;old.destroy();}if(listening!=null){listening.dismiss();listening=null;}}
- protected void onDestroy(){handler.removeCallbacks(commitRemoval);updates.close();handler.removeCallbacks(enterApp);stopVoice();super.onDestroy();}
+ protected void onDestroy(){recipes.cancel();handler.removeCallbacks(commitRemoval);updates.close();handler.removeCallbacks(enterApp);stopVoice();super.onDestroy();}
  public void onRequestPermissionsResult(int n,String[] p,int[] g){super.onRequestPermissionsResult(n,p,g);
   if(n==CAMERA_REQUEST){
    if(g.length>0&&g[0]==0)startBarcode();else scanFallback("Sem acesso à câmara");
@@ -1112,7 +1112,19 @@ public class Main extends Activity {
  if(names.length()==0||names.length()>30){edit.setError("Indica entre 1 e 30 artigos.");return;}if(!busy){many(names);dlg.dismiss();}else note("Aguarda a sincronização.");});
  }
  void many(JSONArray names){if(names.length()>30){note("Seleciona até 30 artigos de cada vez.");return;}request("many",Collections.singletonMap("names",names));}
- volatile boolean aiEnabled;
+ final RecipeAssistant recipes=new RecipeAssistant(this);
+ volatile boolean aiEnabled,recipesEnabled;
+ void aiOptions(){
+  if(!recipesEnabled){habitualItems();return;}
+  new AlertDialog.Builder(this).setTitle("Sugestões por IA")
+   .setItems(new String[]{"Artigos habituais","Assistente de receitas"},(d,i)->{
+    if(i==0)habitualItems();else recipes.open("",4);
+   }).setNegativeButton("Cancelar",null).show();
+ }
+ void habitualItems(){
+  new AlertDialog.Builder(this).setTitle("Sugestões por IA").setMessage("Enviar à GroqCloud os nomes e a frequência dos artigos comprados pelo menos duas vezes nas últimas dez compras e que faltam na lista?").setNegativeButton("Cancelar",null).setPositiveButton("Obter sugestões",(d,i)->request("suggest",null)).show();
+ }
+
  void suggestions(JSONArray data){
   status.setText("Lista da família · Atualizada");
   if(data.length()==0){note("Não há artigos habituais em falta nas últimas dez compras.");return;}
@@ -1140,7 +1152,10 @@ public class Main extends Activity {
    if(!admin.isEmpty())c.setRequestProperty("X-Admin",admin);
    try(OutputStream out=c.getOutputStream()){out.write(payload.toString().getBytes("UTF-8"));}
    int code=c.getResponseCode();if(code!=200)throw new IOException("HTTP"+code);
-   if("list".equals(payload.optString("op")))aiEnabled="1".equals(c.getHeaderField("X-Basket-AI"));
+   if("list".equals(payload.optString("op"))){
+    aiEnabled="1".equals(c.getHeaderField("X-Basket-AI"));
+    recipesEnabled=aiEnabled&&"1".equals(c.getHeaderField("X-Basket-Recipes"));
+   }
    StringBuilder s=new StringBuilder();try(BufferedReader br=new BufferedReader(new InputStreamReader(c.getInputStream(),"UTF-8"))){String line;while((line=br.readLine())!=null)s.append(line);}
    return new JSONArray(s.toString());
   }finally{c.disconnect();}
@@ -1150,7 +1165,7 @@ public class Main extends Activity {
   if(busy){note("A atualizar. Tenta novamente.");return;}busy=true;
   boolean reading=op.equals("list")||op.equals("history"),adding=op.equals("add")||op.equals("addDetailed");
   refreshing=op.equals("list");
-  acceptsEdits=refreshing||op.equals("saveItem")||op.equals("check")||op.equals("removeItem")||(!past&&page==0&&(adding||op.equals("many")||op.equals("pick")));
+  acceptsEdits=refreshing||op.equals("saveItem")||op.equals("check")||op.equals("removeItem")||(!past&&page==0&&(adding||op.equals("many")||op.equals("recipeAdd")||op.equals("pick")));
   if(login||!reading&&!op.equals("check"))status.setText("A sincronizar…");
   if(adding||login)field.setEnabled(false);
   String access=key,existing=session;
@@ -1238,6 +1253,7 @@ public class Main extends Activity {
      String message="HTTP400".equals(e.getMessage())?"O servidor precisa da versão 2.6 para eliminar compras.":"Eliminação por confirmar. Volta ao histórico para verificar.";
      status.setText(message);note(message);return;
     }
+    if(op.equals("recipeAdd")&&"HTTP409".equals(e.getMessage())){note("A IA já não está configurada.");request("list",null);return;}
     if("HTTP409".equals(e.getMessage())){note("A lista mudou. Confirma os artigos na lista atualizada.");request("list",null);return;}
     if(op.equals("suggest")&&!"HTTP403".equals(e.getMessage())){
      String msg="HTTP429".equals(e.getMessage())?"Aguarda 15 segundos antes de voltar a pedir sugestões.":"Sugestões indisponíveis. Verifica a ligação e a configuração da GroqCloud.";

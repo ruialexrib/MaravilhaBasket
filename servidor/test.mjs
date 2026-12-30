@@ -149,7 +149,42 @@ await req('enroll',{id,secret:token,name:'Test'})
   now+=16000
   globalThis.fetch=async()=>{throw Error('offline')}
   assert.deepEqual(await req('suggest',{},200,dev),local)
+  const recipe={dish:'Sopa de abóbora',servings:4}
+  await req('recipe',recipe,403,fam)
+  for(const bad of [{dish:''},{dish:'x'.repeat(121)},{servings:0},{servings:21},{servings:2.5}])
+   await req('recipe',{...recipe,...bad},400,dev)
+  const basket=await req('add',{name:'Abóbora 1 kg'},200,dev)
+  let output=[{name:'Abobora',amount:1,unit:'kg'},{name:'Alho-francês',amount:2,unit:'un'},{name:'Pimenta',amount:0.5,unit:'g'}]
+  globalThis.fetch=async(url,options)=>{
+   const sent=JSON.parse(options.body)
+   assert.deepEqual(JSON.parse(sent.messages[1].content),recipe)
+   assert.equal(sent.response_format.json_schema.strict,true)
+   return Response.json({choices:[{message:{content:JSON.stringify({ingredients:output})}}]})
+  }
+  const preview=await req('recipe',recipe,200,dev)
+  assert.equal(preview[0].existing,true)
+  assert.equal(preview[1].existing,false)
+  assert.deepEqual(JSON.parse(preview[2].details),['0.5','g',''])
+  assert.deepEqual(await req('list',{},200,dev),basket)
+  await req('recipe',recipe,429,dev)
+  const pick={id:crypto.randomUUID(),names:['Abobora','Alho-francês'],itemDetails:preview.slice(0,2).map(i=>i.details)}
+  await req('recipeAdd',pick,403,fam)
+  await req('recipeAdd',{...pick,itemDetails:[]},400,dev)
+  const confirmed=await req('recipeAdd',pick,200,dev)
+  assert.equal(confirmed.length,basket.length+1)
+  assert.equal(confirmed.find(x=>x.name==='Alho-francês').details,preview[1].details)
+  assert.deepEqual(await req('recipeAdd',pick,200,dev),confirmed)
+  for(const bad of [null,[{name:'Bad',amount:-2,unit:'kg'}],[{name:'Bad',amount:2,unit:'invalid'}],Array(25).fill(output[0])]){
+   now+=16000;output=bad;await req('recipe',recipe,502,dev)
+  }
+  now+=16000;output=[]
+  assert.deepEqual(await req('recipe',recipe,200,dev),[])
+  now+=16000;globalThis.fetch=async()=>{throw Error('offline')}
+  await req('recipe',recipe,502,dev)
+  assert.deepEqual(await req('list',{},200,dev),confirmed)
   await req('aiSave',{disable:true},200,root)
+  await req('recipe',recipe,409,dev)
+  await req('recipeAdd',pick,409,dev)
   assert.equal(db.prepare("SELECT v FROM mb_config WHERE k='suggest_cache'").get(),undefined)
   assert.equal((await req('categories',{},200,dev))[0].automatic,false)
   await req('categoryAuto',{enabled:true},400,root)
