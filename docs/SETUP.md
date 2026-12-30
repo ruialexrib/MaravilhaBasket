@@ -48,7 +48,7 @@ Android 2.17 changes the GitHub repository address. Install it before the reposi
 
 On launch the release app checks the latest public GitHub release without credentials. A private repository, a network failure or a rate limit leaves the app usable. Retry in **Sobre → Verificar atualizações**. Debug builds skip the updater.
 
-Publish a stable tag such as `v2.20` with a single `MaravilhaBasket-2.20-release.apk` and the SHA-256 in the release notes. The app asks before downloading, verifies the GitHub asset digest, package name, newer version and matching signer, then hands off to Android. Allow installation from this source when prompted and confirm the system installer. Declining leaves the current app installed.
+Publish a stable tag such as `v2.21` with a single `MaravilhaBasket-2.21-release.apk` and the SHA-256 in the release notes. The app asks before downloading, verifies the GitHub asset digest, package name, newer version and matching signer, then hands off to Android. Allow installation from this source when prompted and confirm the system installer. Declining leaves the current app installed.
 
 ## Shopping history
 

@@ -6,6 +6,8 @@
 !scripts/test.sh
 !android/
 !android/*.java
+!android/assets/
+!android/assets/ZXing-LICENSE
 !android/AndroidManifest.xml
 !android/res/
 !android/res/*/

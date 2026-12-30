@@ -1,5 +1,11 @@
 # Project status
 
+## Android 2.21 (24) | Barcode entry
+
+Scan EAN-8, EAN-13, UPC-A or UPC-E in the current basket. ZXing Core 3.5.4 reads frames locally. Only the validated number is sent to Open Food Facts. The user reviews the name, brand and package size in the existing form before adding an item. Failures offer manual entry, voice or cancellation. No stored barcode catalogue, Worker deployment or D1 changes. Keep Worker 2.12 for detailed items.
+
+Docker debug and signed release builds, repository policy tests and generated barcode tests in both orientations passed. A public lookup returned the requested fields. A separate API 33 fixture without Internet permission opened the emulated camera, substituted a generated barcode and mock response, and checked confirmation, draft preservation and fallback display. The signed APK installed over the verified 2.20 release with camera access initially denied. Physical camera focus, real package coverage and voice fallback on a phone remain unverified.
+
 ## Android 2.20 (23) and Worker 2.12 | Item details and supermarket mode
 
 The plus button and pencil open the item form. Keyboard submission still adds a plain name. Quantities support three decimal places, eight units and shared notes up to 240 characters. Names already containing quantities remain intact. JSON export, import, recovery, history, carry-over, copying missing items and both Excel sheets preserve details. AI ranking and categorisation continue to use names, excluding the new note field.

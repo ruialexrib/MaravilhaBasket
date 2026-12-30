@@ -166,6 +166,7 @@ public class Main extends Activity {
   editor.apply();
  }
  void reset(){
+  stopBarcode();
   handler.removeCallbacks(commitRemoval);edits.undo();edits.clear();shopping=false;
   clearBasketPreferences();
   aiEnabled=false;
@@ -415,7 +416,7 @@ public class Main extends Activity {
   }).start();
  }
  public void onResume(){super.onResume();handler.postDelayed(timer,5000);updates.resume();}
- public void onPause(){if(edits.deferredCount()>0){handler.removeCallbacks(commitRemoval);commitRemoval.run();}stopRefresh();dragging=false;updates.pause();stopVoice();handler.removeCallbacks(timer);super.onPause();}
+ public void onPause(){stopBarcode();if(edits.deferredCount()>0){handler.removeCallbacks(commitRemoval);commitRemoval.run();}stopRefresh();dragging=false;updates.pause();stopVoice();handler.removeCallbacks(timer);super.onPause();}
  int historyOffset;
  void screen(){
  screen(true);
@@ -502,7 +503,12 @@ public class Main extends Activity {
   LinearLayout.LayoutParams aiLayout=new LinearLayout.LayoutParams(dp(48),-1);
   aiLayout.setMarginStart(dp(6));row.addView(aiButton,aiLayout);
   aiButton.setVisibility(aiEnabled?View.VISIBLE:View.GONE);
- add(row,new View(this),6,1,0);Button plus=btn("+",jade,v->editItem(null,null));plus.setTextSize(24);plus.setContentDescription("Adicionar");add(row,plus,48,-1,0);
+ add(row,new View(this),5,1,0);
+ ImageButton scan=new ImageButton(this);bg(scan,white);
+ scan.setImageResource(getResources().getIdentifier("barcode","drawable",getPackageName()));
+ scan.setContentDescription("Ler código de barras");scan.setTooltipText("Ler código de barras");
+ scan.setOnClickListener(v->startBarcode());add(row,scan,48,-1,0);
+ add(row,new View(this),5,1,0);Button plus=btn("+",jade,v->editItem(null,null));plus.setTextSize(24);plus.setContentDescription("Adicionar");add(row,plus,48,-1,0);
  }
  ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);
  list=box(true);scroll.addView(list);
@@ -732,13 +738,60 @@ public class Main extends Activity {
   status.setText("A guardar marcações…");
   if(!busy)sendEdit();
  }
- void editItem(JSONObject item,CheckBox product){
+ BarcodeScan scanner;
+ AlertDialog lookup;
+ static final int CAMERA_REQUEST=28;
+ boolean canScan(){return !isDestroyed()&&!isFinishing()&&!login&&!past&&!shopping&&page==0&&!session.isEmpty();}
+ void stopBarcode(){
+  if(scanner!=null)scanner.close();
+  if(lookup!=null){lookup.dismiss();lookup=null;}
+ }
+ void startBarcode(){
+  if(!canScan()||scanner!=null||lookup!=null)return;
+  if(busy&&!refreshing){note("Aguarda a sincronização.");return;}
+  if(checkSelfPermission(android.Manifest.permission.CAMERA)!=0){
+   requestPermissions(new String[]{android.Manifest.permission.CAMERA},CAMERA_REQUEST);return;
+  }
+  scanner=new BarcodeScan(this);scanner.show();
+ }
+ void scanFallback(String message){
+  if(!canScan())return;
+  new AlertDialog.Builder(this).setTitle(message).setItems(new String[]{"Introduzir manualmente","Adicionar por voz"},(d,i)->{
+   if(!canScan())return;
+   if(i==0)editItem(null,null);else speak();
+  }).setNegativeButton("Cancelar",null).show();
+ }
+ void lookupBarcode(String code){
+  if(!canScan())return;
+  AlertDialog wait=new AlertDialog.Builder(this).setTitle("A procurar o produto…")
+   .setMessage("A consultar o Open Food Facts.").setNegativeButton("Cancelar",null).create();
+  lookup=wait;wait.setOnDismissListener(d->{if(lookup==wait)lookup=null;});wait.show();
+  new Thread(()->{
+   String result="",error="Produto não encontrado";
+   try{result=ProductLookup.find(code);}
+   catch(UnknownHostException|NoRouteToHostException e){error="Sem ligação à Internet";}
+   catch(Exception e){error="Não foi possível consultar o Open Food Facts";}
+   final String name=result,message=error;
+   runOnUiThread(()->{
+    if(lookup!=wait||!wait.isShowing()||!canScan())return;
+    lookup=null;wait.dismiss();
+    if(name.isEmpty())scanFallback(message);else editItem(null,null,name);
+   });
+  },"ProductLookup").start();
+ }
+ void editItem(JSONObject item,CheckBox product){editItem(item,product,null);}
+ void editItem(JSONObject item,CheckBox product,String scanned){
   boolean adding=item==null;
   String previous=adding?"":item.optString("name"),before=adding?"":ItemDetails.raw(item);
   JSONArray details=adding?new JSONArray():ItemDetails.details(item);
   EditText value=input("Artigo");
-  value.setSingleLine();value.setText(adding?field.getText().toString():previous);value.setSelection(value.length());
-  LinearLayout form=box(true);pad(form,20,8);add(form,value,-1,54,0);
+  value.setSingleLine();value.setText(scanned!=null?scanned:adding?field.getText().toString():previous);value.setSelection(value.length());
+  LinearLayout form=box(true);pad(form,20,8);
+  if(scanned!=null){
+   add(form,label("Open Food Facts · ODbL · Confirma o produto e o tamanho da embalagem.",14,gray,false),-1,-2,4);
+   value.setSingleLine(false);value.setMaxLines(4);value.setMinHeight(dp(54));
+  }
+  add(form,value,-1,scanned==null?54:-2,0);
   add(form,label("Quantidade e unidade",15,ink,true),-1,-2,12);
   LinearLayout line=box(false);add(form,line,-1,52,4);
   EditText amount=input("Quantidade");amount.setContentDescription("Quantidade");
@@ -764,14 +817,14 @@ public class Main extends Activity {
    .setNegativeButton("Cancelar",null).setPositiveButton(adding?"Adicionar":"Guardar",null).show();
   dialog.getButton(-1).setOnClickListener(v->{
    String name=value.getText().toString().trim(),qty=amount.getText().toString().trim().replace(',','.');
-   if(name.isEmpty()||name.length()>120){value.setError("Indica um artigo com até 120 caracteres.");return;}
+   if(name.isEmpty()||name.length()>120||name.contains("\n")||name.contains("\r")){value.setError("Indica um artigo com até 120 caracteres.");return;}
    if(!BasketActions.validAmount(qty)){amount.setError("Indica um valor positivo até 99 999,999.");return;}
    String detail=new JSONArray().put(new java.math.BigDecimal(qty).stripTrailingZeros().toPlainString()).put(unit.getSelectedItem().toString()).put(notes.getText().toString().trim().replace('\r',' ')).toString();
    if(busy&&(adding||!acceptsEdits)){note("Aguarda a sincronização.");return;}
    dialog.dismiss();
    if(adding){
     Map<String,String> args=new HashMap<>();args.put("name",name);args.put("details",detail);
-    request("addDetailed",args);return;
+    request("addDetailed",args,scanned!=null);return;
    }
    if(previous.equals(name)&&before.equals(detail))return;
    last="";product.setText(name);product.setTag(detail);
@@ -897,7 +950,12 @@ public class Main extends Activity {
  AlertDialog listening;
  void stopVoice(){if(recognizer!=null){android.speech.SpeechRecognizer old=recognizer;recognizer=null;old.destroy();}if(listening!=null){listening.dismiss();listening=null;}}
  protected void onDestroy(){handler.removeCallbacks(commitRemoval);updates.close();handler.removeCallbacks(enterApp);stopVoice();super.onDestroy();}
- public void onRequestPermissionsResult(int n,String[] p,int[] g){super.onRequestPermissionsResult(n,p,g);if(n==7&&!login){if(g.length>0&&g[0]==0)speak();else note("Sem acesso ao microfone. Podes escrever os artigos.");}}
+ public void onRequestPermissionsResult(int n,String[] p,int[] g){super.onRequestPermissionsResult(n,p,g);
+  if(n==CAMERA_REQUEST){
+   if(g.length>0&&g[0]==0)startBarcode();else scanFallback("Sem acesso à câmara");
+   return;
+  }
+  if(n==7&&!login){if(g.length>0&&g[0]==0)speak();else note("Sem acesso ao microfone. Podes escrever os artigos.");}}
  SharedPreferences voicePrefs(){return getSharedPreferences("voice_settings",MODE_PRIVATE);}
  boolean preferService(){return voicePrefs().getBoolean("useSystem",false);}
  void chooseVoice(boolean system){voicePrefs().edit().putBoolean("useSystem",system).apply();}
@@ -1087,7 +1145,8 @@ public class Main extends Activity {
    return new JSONArray(s.toString());
   }finally{c.disconnect();}
  }
- void request(String op,Map<String,?> args){
+ void request(String op,Map<String,?> args){request(op,args,false);}
+ void request(String op,Map<String,?> args,boolean preserveDraft){
   if(busy){note("A atualizar. Tenta novamente.");return;}busy=true;
   boolean reading=op.equals("list")||op.equals("history"),adding=op.equals("add")||op.equals("addDetailed");
   refreshing=op.equals("list");
@@ -1134,7 +1193,7 @@ public class Main extends Activity {
      if(op.equals("removeTrip")){screen(false);note("Compra eliminada do histórico.");return;}
      if(login){screen();return;}
      if(op.equals("list")&&!past&&aiButton!=null)aiButton.setVisibility(aiEnabled?View.VISIBLE:View.GONE);
-     if(adding){field.setEnabled(true);field.setText("");}
+     if(adding){field.setEnabled(true);if(!preserveDraft)field.setText("");}
      if(op.equals("removeItem"))note("Artigo retirado da lista.");
      if(edits.hasNext()){
       current=data;
