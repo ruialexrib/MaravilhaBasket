@@ -2,6 +2,8 @@
 
 Install [Docker Desktop](https://docs.docker.com/desktop/) with Linux containers or Docker Engine with the [Compose plugin](https://docs.docker.com/compose/install/). Use a current Compose v2 from PowerShell, macOS Terminal or Bash at the repository root. Docker supplies Java, Node.js and the Android SDK. No host Gradle installation is required.
 
+Docker downloads ZXing Core 3.5.4 from Maven Central and verifies its SHA-256 before compiling. Its [Apache 2.0 licence](../android/assets/ZXing-LICENSE) ships in the APK. For native tests set `ZXING_JAR` to an absolute path to the same verified JAR.
+
 ## First build
 
 Check that `docker version` reports a server and `docker compose version` works. The image downloads JDK 21, Node.js 24 and official Android SDK 35 tools. Review the [SDK terms](https://developer.android.com/studio/terms). Android binaries require Linux amd64. Enable amd64 emulation on ARM.

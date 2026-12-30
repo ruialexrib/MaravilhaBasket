@@ -24,8 +24,11 @@ def check_manifest(root, debug):
     expected = PACKAGE + (".debug" if debug else "")
     require(root.get("package") == expected, "Unexpected package ID")
     permissions = [p.get(ANDROID + "name") for p in root if p.tag.startswith("uses-permission")]
-    require(set(permissions) == {"android.permission.INTERNET", "android.permission.RECORD_AUDIO",
-                                 "android.permission.REQUEST_INSTALL_PACKAGES"},
+    expected_permissions = {"android.permission.INTERNET", "android.permission.RECORD_AUDIO",
+                                 "android.permission.REQUEST_INSTALL_PACKAGES"}
+    if int(root.get(ANDROID + "versionCode", "0")) >= 24:
+        expected_permissions.add("android.permission.CAMERA")
+    require(set(permissions) == expected_permissions,
             "Unexpected permissions")
     app = root.find("application")
     require(app is not None, "Missing application")

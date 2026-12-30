@@ -22,6 +22,11 @@ class PolicyTests(unittest.TestCase):
     def test_manifest(self):
         root = ET.parse("android/AndroidManifest.xml").getroot()
         check_manifest(root, False)
+        camera = next(p for p in root.findall("uses-permission") if p.get(ANDROID + "name") == "android.permission.CAMERA")
+        root.remove(camera)
+        with self.assertRaises(SystemExit):
+            check_manifest(root, False)
+        root.append(camera)
         receiver = root.find("application/receiver")
         receiver.set(ANDROID + "exported", "true")
         with self.assertRaises(SystemExit):

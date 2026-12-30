@@ -6,7 +6,7 @@
 
 ### A shared family shopping list with optional AI suggestions.
 
-[![Version 2.20](docs/assets/version.svg)](https://github.com/ruialexrib/maravilha-basket/releases/tag/v2.20)
+[![Version 2.21](docs/assets/version.svg)](https://github.com/ruialexrib/maravilha-basket/releases/tag/v2.21)
 ![Android 8 or later](https://img.shields.io/badge/Android-8%2B-16835f?logo=android&logoColor=white)
 
 [![Android](https://github.com/ruialexrib/maravilha-basket/actions/workflows/android.yml/badge.svg)](https://github.com/ruialexrib/maravilha-basket/actions/workflows/android.yml)
@@ -26,7 +26,13 @@ Type or dictate items in European Portuguese, share the list with your family an
 
 *Android 2.16 and ChatGPT MCP 0.2 demo with sample groceries and simulated AI and MCP responses. MCP write access is optional and requires explicit confirmation.*
 
-**Upgrading to Android 2.20:** back up the family data and deploy Worker 2.12 first. It adds a nullable details column automatically. Earlier items keep their original names and dates.
+**Upgrading from Android 2.20:** keep Worker 2.12 and the existing database. No server update is required.
+
+## Add by barcode
+
+Tap the barcode icon beside **Voz** and **IA**. Allow camera access, centre an EAN or UPC barcode and check the suggested product. The package size stays in the name, so the quantity counts packages by default. Tap **Adicionar** to add it. If the camera or lookup is unavailable, choose manual entry or voice.
+
+[ZXing Core](https://github.com/zxing/zxing) decodes frames on the phone. The app sends the number directly to [Open Food Facts](https://world.openfoodfacts.org/) for a live lookup. It sends no photographs, family list or credentials and stores no barcode catalogue. Product data is community supplied under [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). Coverage varies by product.
 
 ## AI suggestions and categories
 

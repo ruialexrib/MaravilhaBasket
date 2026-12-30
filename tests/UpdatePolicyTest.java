@@ -22,6 +22,7 @@ public class UpdatePolicyTest {
   require("/ruialexrib/maravilha-basket".equals(repository.getRawPath()));
   require("https".equals(releases.getScheme())&&"api.github.com".equals(releases.getRawAuthority()));
   require("/repos/ruialexrib/maravilha-basket/releases/".equals(releases.getRawPath()));
+  require(build("v2.21","MaravilhaBasket-2.21-release.apk",3).newerThan("2.20"));
   require(build("v2.20","MaravilhaBasket-2.20-release.apk",3).newerThan("2.19.1"));
   require(build("v2.19.1","MaravilhaBasket-2.19.1-release.apk",3).newerThan("2.19"));
   require(build("v2.18","MaravilhaBasket-2.18-release.apk",3).newerThan("2.17"));
