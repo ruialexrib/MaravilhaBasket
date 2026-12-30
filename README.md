@@ -57,6 +57,24 @@ Tap **Concluir compra** to carry missed items over to the next list. Open **Hist
 
 You can read the last saved list offline. Changes require a connection. Administrators can export to Excel or back up purchases as JSON.
 
+## How it works
+
+```mermaid
+flowchart TD
+    A[Android phone 1] <-->|HTTPS| W[Cloudflare Worker]
+    B[Android phone 2] <-->|HTTPS| W
+    C[Android phone 3] <-->|HTTPS| W
+    W <--> D[(Cloudflare D1)]
+    W <-.-> G[GroqCloud · Optional AI]
+    T[ChatGPT] -.-> M[Optional MCP Worker]
+    M -.->|Read| D
+    M -.->|Authorized changes| W
+```
+
+When someone adds milk, the Worker checks their session and saves the item in D1 alongside the shared list and shopping history. Other phones pick up the change on their next refresh. The active list normally checks every five seconds.
+
+GroqCloud provides optional suggestions and categories. ChatGPT uses a separate Worker with read-only access by default. The Android app checks GitHub Releases directly for updates.
+
 ## Get started
 
 The app is in European Portuguese. If your family already has a server, ask for its HTTPS address and family code. Otherwise, [set up a new server](#set-up-a-new-family-server-on-cloudflare) first.

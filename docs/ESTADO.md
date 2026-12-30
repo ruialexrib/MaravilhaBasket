@@ -1,5 +1,9 @@
 # Project status
 
+## Architecture overview and local build
+
+Added a README diagram covering Android sync, the family Worker, D1 and optional GroqCloud and MCP connections. Docker tests passed and the Android 2.17 (19) debug APK passed SHA-256 verification. The signed release APK matched the 2.16 certificate and installed over 2.16 on an API 33 emulator. No Worker or production data changes.
+
 ## Android 2.17 (19) | Repository rename
 
 Prepared the move to `ruialexrib/maravilha-basket`. The updater checks release metadata and retrieves APK assets at the new GitHub API address. About opens the renamed repository. README links, badge and Git setup instructions use the new slug. The Android package, app name, APK filename convention, signature checks, Worker and D1 remain unchanged.
