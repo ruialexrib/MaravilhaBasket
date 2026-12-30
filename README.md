@@ -22,10 +22,6 @@ Developed by [Rui Ribeiro](https://github.com/ruialexrib)
 
 Type or dictate items in European Portuguese, share the list with your family and tick things off as you shop. GroqCloud can suggest groceries you often buy, list ingredients for a dish and group items by category. All AI features are optional. An [optional ChatGPT integration (read-only by default)](#connect-chatgpt-optional-mcp) can consult the list and recent shopping history.
 
-<img src="docs/assets/maravilhabasket-tour.gif" width="912" alt="Android 2.16 walkthrough of AI suggestions, categories and shopping history, followed by a simulated ChatGPT MCP conversation that suggests a recipe and adds five ingredients after confirmation. The progress runs continuously through all 12 steps.">
-
-*Android 2.16 and ChatGPT MCP 0.2 demo with sample groceries and simulated AI and MCP responses. MCP write access is optional and requires explicit confirmation.*
-
 **Upgrading to Android 2.22:** deploy Worker 2.13 to enable recipes. Keep the existing database and GroqCloud configuration. No schema migration is required.
 
 ## Add by barcode
