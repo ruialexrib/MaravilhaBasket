@@ -946,6 +946,8 @@ public class Main extends Activity {
  else if(picked.length()>0){args.put("names",picked);args.put("itemDetails",info);request("many",args);}
  }).show();}
  void submit(){String name=field.getText().toString().trim();if(name.isEmpty()||name.length()>120){field.setError("Indica um artigo com até 120 caracteres.");return;}request("add",Collections.singletonMap("name",name));}
+ static final int LIST_MIC=7,DISH_MIC=8,LIST_VOICE=12,DISH_VOICE=13;
+ static final String DISH_PROMPT="Diz o nome do prato, por exemplo, bacalhau com natas.";
  android.speech.SpeechRecognizer recognizer;
  AlertDialog listening;
  void stopVoice(){if(recognizer!=null){android.speech.SpeechRecognizer old=recognizer;recognizer=null;old.destroy();}if(listening!=null){listening.dismiss();listening=null;}}
@@ -955,7 +957,11 @@ public class Main extends Activity {
    if(g.length>0&&g[0]==0)startBarcode();else scanFallback("Sem acesso à câmara");
    return;
   }
-  if(n==7&&!login){if(g.length>0&&g[0]==0)speak();else note("Sem acesso ao microfone. Podes escrever os artigos.");}}
+  if((n==LIST_MIC||n==DISH_MIC)&&!login){
+   if(g.length>0&&g[0]==0)speak(n==DISH_MIC);
+   else note(n==DISH_MIC?"Sem acesso ao microfone. Podes escrever o prato.":"Sem acesso ao microfone. Podes escrever os artigos.");
+  }
+ }
  SharedPreferences voicePrefs(){return getSharedPreferences("voice_settings",MODE_PRIVATE);}
  boolean preferService(){return voicePrefs().getBoolean("useSystem",false);}
  void chooseVoice(boolean system){voicePrefs().edit().putBoolean("useSystem",system).apply();}
@@ -966,28 +972,30 @@ public class Main extends Activity {
    .setNegativeButton("Preferir local",(d,i)->{chooseVoice(false);note("O ditado local terá prioridade.");})
    .setNeutralButton("Cancelar",null).show();
  }
- void fallback(String reason){
+ void fallback(boolean dish,String reason){
   if(isDestroyed()||isFinishing()||login||page!=0)return;
   new AlertDialog.Builder(this).setTitle("Reconhecimento de voz").setMessage(reason+"\n\nO serviço do telemóvel pode enviar o áudio ao fornecedor. Se escolheres «Usar sempre», podes alterar a opção no menu Voz.")
-   .setPositiveButton("Usar sempre",(d,i)->externalVoice(true))
-   .setNegativeButton("Só desta vez",(d,i)->externalVoice(false))
+   .setPositiveButton("Usar sempre",(d,i)->externalVoice(dish,true))
+   .setNegativeButton("Só desta vez",(d,i)->externalVoice(dish,false))
    .setNeutralButton("Cancelar",null).show();
  }
- void speechError(int code){
+ void speechError(boolean dish,int code){
   switch(code){
    case 6:case 7:note("Não percebi. Tenta novamente.");break;
    case 3:note("Não foi possível captar áudio. Verifica o microfone.");break;
    case 8:note("O serviço de voz está ocupado. Tenta novamente.");break;
    case 9:note("Verifica a permissão do microfone nas definições do Android.");break;
-   case 12:fallback("O ditado local não suporta português de Portugal neste dispositivo.");break;
-   case 13:fallback("O português de Portugal não está disponível localmente. Pode faltar a instalação do idioma.");break;
-   default:fallback("O ditado local falhou (erro "+code+").");
+   case 12:fallback(dish,"O ditado local não suporta português de Portugal neste dispositivo.");break;
+   case 13:fallback(dish,"O português de Portugal não está disponível localmente. Pode faltar a instalação do idioma.");break;
+   default:fallback(dish,"O ditado local falhou (erro "+code+").");
   }
  }
- void speak(){
-  if(preferService()){externalVoice(false);return;}
-  if(Build.VERSION.SDK_INT<31||!android.speech.SpeechRecognizer.isOnDeviceRecognitionAvailable(this)){fallback("Este telemóvel não disponibiliza o ditado local à aplicação.");return;}
-  if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=0){requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},7);return;}
+ void speak(){speak(false);}
+ void speak(boolean dish){
+  if(dish&&!recipes.acceptsVoice())return;
+  if(preferService()){externalVoice(dish,false);return;}
+  if(Build.VERSION.SDK_INT<31||!android.speech.SpeechRecognizer.isOnDeviceRecognitionAvailable(this)){fallback(dish,"Este telemóvel não disponibiliza o ditado local à aplicação.");return;}
+  if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=0){requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},dish?DISH_MIC:LIST_MIC);return;}
   try{
    stopVoice();
    recognizer=android.speech.SpeechRecognizer.createOnDeviceSpeechRecognizer(this);
@@ -1000,19 +1008,20 @@ public class Main extends Activity {
     public void onEndOfSpeech(){}
     public void onPartialResults(Bundle b){}
     public void onEvent(int i,Bundle b){}
-    public void onError(int i){if(recognizer!=active)return;stopVoice();speechError(i);}
-    public void onResults(Bundle b){if(recognizer!=active)return;stopVoice();if(!login)review(b.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION));}
+    public void onError(int i){if(recognizer!=active)return;stopVoice();speechError(dish,i);}
+    public void onResults(Bundle b){if(recognizer!=active)return;stopVoice();if(!login)voiceResult(dish,b==null?null:b.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION));}
    });
-   listening=new AlertDialog.Builder(this).setTitle("Ditado no telemóvel").setMessage("Diz os artigos separados pela palavra «vírgula».").setNegativeButton("Cancelar",(d,i)->stopVoice()).setOnCancelListener(d->stopVoice()).show();
+   listening=new AlertDialog.Builder(this).setTitle("Ditado no telemóvel").setMessage(dish?DISH_PROMPT:"Diz os artigos separados pela palavra «vírgula».").setNegativeButton("Cancelar",(d,i)->stopVoice()).setOnCancelListener(d->stopVoice()).show();
    recognizer.startListening(new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE,"pt-PT").putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM));
-  }catch(Exception e){stopVoice();fallback("Não foi possível iniciar o ditado local.");}
+  }catch(Exception e){stopVoice();fallback(dish,"Não foi possível iniciar o ditado local.");}
  }
- void externalVoice(boolean remember){
+ void externalVoice(boolean dish,boolean remember){
+ if(dish&&!recipes.acceptsVoice())return;
 
  Intent intent=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
  intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
- intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE,"pt-PT");intent.putExtra(RecognizerIntent.EXTRA_PROMPT,"Diz, por exemplo, leite vírgula pão vírgula seis ovos");
- try{startActivityForResult(intent,12);if(remember)chooseVoice(true);}catch(Exception e){chooseVoice(false);note("Serviço de voz indisponível. Verifica as definições do Android.");}}
+ intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE,"pt-PT");intent.putExtra(RecognizerIntent.EXTRA_PROMPT,dish?DISH_PROMPT:"Diz, por exemplo, leite vírgula pão vírgula seis ovos");
+ try{startActivityForResult(intent,dish?DISH_VOICE:LIST_VOICE);if(remember)chooseVoice(true);}catch(Exception e){chooseVoice(false);note("Serviço de voz indisponível. Verifica as definições do Android.");}}
  private String transferAdmin;
  private static final int EXPORT_JSON=51,EXPORT_XLSX=52,IMPORT_JSON=53;
  void chooseFile(String admin,int action){
@@ -1100,9 +1109,12 @@ public class Main extends Activity {
   adminForm("Para entrar, introduz o código de administração.");return;
  }
  if(code>=EXPORT_JSON&&code<=IMPORT_JSON){transferResult(code,result,data);return;}
- if(code!=12||result!=RESULT_OK||data==null||login)return;
- ArrayList<String> words=data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
- review(words);}
+ if((code!=LIST_VOICE&&code!=DISH_VOICE)||result!=RESULT_OK||data==null||login)return;
+ voiceResult(code==DISH_VOICE,data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS));
+ }
+ void voiceResult(boolean dish,ArrayList<String> words){
+  if(dish)recipes.dictated(words);else review(words);
+ }
  void review(ArrayList<String> words){
  if(words==null||words.isEmpty()||words.get(0)==null||words.get(0).length()>4096)return;
  EditText edit=input("Um artigo por linha");edit.setSingleLine(false);edit.setMinLines(3);edit.setMaxLines(8);
