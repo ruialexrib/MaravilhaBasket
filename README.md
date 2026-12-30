@@ -6,7 +6,7 @@
 
 ### A shared family shopping list with optional AI suggestions.
 
-[![Version 2.18](docs/assets/version.svg)](https://github.com/ruialexrib/maravilha-basket/releases/tag/v2.18)
+[![Version 2.19](docs/assets/version.svg)](https://github.com/ruialexrib/maravilha-basket/releases/tag/v2.19)
 ![Android 8 or later](https://img.shields.io/badge/Android-8%2B-16835f?logo=android&logoColor=white)
 
 [![Android](https://github.com/ruialexrib/maravilha-basket/actions/workflows/android.yml/badge.svg)](https://github.com/ruialexrib/maravilha-basket/actions/workflows/android.yml)
@@ -26,7 +26,7 @@ Type or dictate items in European Portuguese, share the list with your family an
 
 *Android 2.16 and ChatGPT MCP 0.2 demo with sample groceries and simulated AI and MCP responses. MCP write access is optional and requires explicit confirmation.*
 
-**Upgrading to 2.18:** deploy Worker 2.11 first to enable shared item editing. No database migration is needed.
+**Upgrading to 2.19:** no Worker or database changes are needed when upgrading from 2.18.
 
 ## AI suggestions and categories
 
@@ -51,7 +51,7 @@ Groq usage may incur charges. Use **Desativar** in the suggestions settings to r
 
 ## Shopping and history
 
-Tap the pencil to edit an item in the current basket. Editing requires Worker 2.11 and keeps the original addition date and purchase status. Pull down to refresh the current list or history.
+Tap the pencil to edit an item in the current basket or the red bin to remove it after confirmation. Editing requires Worker 2.11 and keeps the original addition date and purchase status. Pull down to refresh the current list or history.
 
 Use **Preferências** to show or hide addition dates, toggle category grouping or sort by date. Hold an item name and drag it within its group to save a custom order for that basket on your phone. Carried items keep their original addition date.
 

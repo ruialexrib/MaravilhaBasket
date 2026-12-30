@@ -1,5 +1,9 @@
 # Project status
 
+## Android 2.19 (21) | Remove item icon
+
+The current basket uses a red bin icon with the same 48 dp touch target as the pencil. The item-specific accessibility label and removal confirmation remain. Docker debug and release builds and isolated tests passed. The signed APK includes the drawable and no family endpoint was detected. No Worker or database changes. Visual and interaction checks on a physical phone remain pending.
+
 ## Android 2.18 (20) | Basket editing, preferences and refresh
 
 Deploy Worker 2.11 before distributing the Android changes. No D1 migration is required. Active devices can rename a current item by ID and previous name. Conflicting edits return 409. The original timestamp and checked state survive edits. Older Workers still support the existing operations, but cannot save edits.
