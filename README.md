@@ -6,7 +6,7 @@
 
 ### A shared family shopping list with optional AI suggestions.
 
-[![Version 2.17](docs/assets/version.svg)](https://github.com/ruialexrib/maravilha-basket/releases/tag/v2.17)
+[![Version 2.18](docs/assets/version.svg)](https://github.com/ruialexrib/maravilha-basket/releases/tag/v2.18)
 ![Android 8 or later](https://img.shields.io/badge/Android-8%2B-16835f?logo=android&logoColor=white)
 
 [![Android](https://github.com/ruialexrib/maravilha-basket/actions/workflows/android.yml/badge.svg)](https://github.com/ruialexrib/maravilha-basket/actions/workflows/android.yml)
@@ -26,7 +26,7 @@ Type or dictate items in European Portuguese, share the list with your family an
 
 *Android 2.16 and ChatGPT MCP 0.2 demo with sample groceries and simulated AI and MCP responses. MCP write access is optional and requires explicit confirmation.*
 
-**Upgrading to 2.17:** install this transition release before the repository is renamed. See the [repository rename guide](docs/GITHUB.md#rename-the-existing-repository) for the rollout order.
+**Upgrading to 2.18:** deploy Worker 2.11 first to enable shared item editing. No database migration is needed.
 
 ## AI suggestions and categories
 
@@ -51,11 +51,31 @@ Groq usage may incur charges. Use **Desativar** in the suggestions settings to r
 
 ## Shopping and history
 
-Use **Ordenar** to toggle category grouping or sort by date. Hold an item name and drag it within its group to save a custom order for that basket on your phone. Carried items keep their original addition date.
+Tap the pencil to edit an item in the current basket. Editing requires Worker 2.11 and keeps the original addition date and purchase status. Pull down to refresh the current list or history.
+
+Use **Preferências** to show or hide addition dates, toggle category grouping or sort by date. Hold an item name and drag it within its group to save a custom order for that basket on your phone. Carried items keep their original addition date.
 
 Tap **Concluir compra** to carry missed items over to the next list. Open **Histórico** to review past trips.
 
 You can read the last saved list offline. Changes require a connection. Administrators can export to Excel or back up purchases as JSON.
+
+## How it works
+
+```mermaid
+flowchart TD
+    A[Android phone 1] <-->|HTTPS| W[Cloudflare Worker]
+    B[Android phone 2] <-->|HTTPS| W
+    C[Android phone 3] <-->|HTTPS| W
+    W <--> D[(Cloudflare D1)]
+    W <-.-> G[GroqCloud · Optional AI]
+    T[ChatGPT] -.-> M[Optional MCP Worker]
+    M -.->|Read| D
+    M -.->|Authorized changes| W
+```
+
+When someone adds milk, the Worker checks their session and saves the item in D1 alongside the shared list and shopping history. Other phones pick up the change on their next refresh. The active list normally checks every five seconds.
+
+GroqCloud provides optional suggestions and categories. ChatGPT uses a separate Worker with read-only access by default. The Android app checks GitHub Releases directly for updates.
 
 ## Get started
 
@@ -81,7 +101,7 @@ One person sets this up once per family. The Worker runs the API and D1 stores t
    node servidor/preparar.mjs
    ```
 
-5. **Deploy the API.** Open the private folder printed by the command. In the Worker's **Edit code** screen, replace the sample code with the contents of the generated `Worker.js` and select **Deploy**. Open the Worker's HTTPS URL in a browser and check for `MaravilhaBasket 2.10 | D1 OK`.
+5. **Deploy the API.** Open the private folder printed by the command. In the Worker's **Edit code** screen, replace the sample code with the contents of the generated `Worker.js` and select **Deploy**. Open the Worker's HTTPS URL in a browser and check for `MaravilhaBasket 2.11 | D1 OK`.
 6. **Connect the family.** Share the Worker URL and the code in `Family.txt` privately with family members. Keep `Administrator.txt` for the administrator. Never commit any of the three generated files. Follow [Get started](#get-started) on each phone.
 
 [Server setup and security](docs/SETUP.md) · [Backups and recovery](docs/SETUP.md#export-and-recovery) · [Build with Docker](docs/COMPILAR.md)

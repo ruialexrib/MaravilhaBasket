@@ -95,7 +95,7 @@ export default {async fetch(r,{DB,INITIAL_HASH:initial,ADMIN_HASH:owner},ctx){
  if(!DB)return new Response('Bind the D1 database as DB',{status:503})
  if(![initial,owner].every(x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x))||initial===owner)return fail(503)
  if(new URL(r.url).pathname!='/lista'){
-  try{await DB.prepare('SELECT 1').all();return new Response('MaravilhaBasket 2.10 | D1 OK',{headers:{'Cache-Control':'no-store'}})}
+  try{await DB.prepare('SELECT 1').all();return new Response('MaravilhaBasket 2.11 | D1 OK',{headers:{'Cache-Control':'no-store'}})}
   catch{return fail(503)}
  }
  if(r.method!=='POST')return fail(405)
@@ -206,7 +206,7 @@ export default {async fetch(r,{DB,INITIAL_HASH:initial,ADMIN_HASH:owner},ctx){
    }
    if(history)data[i].contents=JSON.stringify(basket)
   }
-  if(missing.size&&ctx&&['list','add','many','pick','history'].includes(op))
+  if(missing.size&&ctx&&['list','add','many','pick','history','editItem'].includes(op))
    ctx.waitUntil(classify(missing).catch(()=>{}))
   return reply(data)
  }
@@ -349,7 +349,7 @@ export default {async fetch(r,{DB,INITIAL_HASH:initial,ADMIN_HASH:owner},ctx){
   }
   return fail(400)
  }
- if(!['enroll','logout','list','history','add','many','check','finish','clear','delete','removeItem','removeTrip'].includes(op))return fail(400)
+ if(!['enroll','logout','list','history','add','many','check','finish','clear','delete','removeItem','editItem','removeTrip'].includes(op))return fail(400)
  if(op==='enroll'){
   if(device||typeof body.secret!=='string'||!/^[a-f0-9]{64}$/.test(body.secret)||!valid(name)||!uuid(id))return fail(400)
   const result=await q("INSERT INTO mb_devices SELECT ?,?,?,? WHERE COALESCE((SELECT v FROM mb_config WHERE k='family'),?)=?",id,await hash(body.secret),name,now,initial,family).run()
@@ -398,13 +398,20 @@ if(op==='finish'){
  if(!Array.isArray(items)||!items.length||!Array.isArray(carry)||!carry.every(uuid))return fail(400)
  const data=JSON.stringify(items), trip=crypto.randomUUID()
  const [result]=await DB.batch([
- q("INSERT OR IGNORE INTO trips SELECT ?,?,("+snapshot+") WHERE (SELECT count(*) FROM items)=? AND NOT EXISTS (SELECT 1 FROM items i WHERE NOT EXISTS (SELECT 1 FROM json_each(?) j WHERE json_extract(j.value,'$.id')=i.id AND json_extract(j.value,'$.done')=i.done))",trip,Date.now(),items.length,data),
+ q("INSERT OR IGNORE INTO trips SELECT ?,?,("+snapshot+") WHERE (SELECT count(*) FROM items)=? AND NOT EXISTS (SELECT 1 FROM items i WHERE NOT EXISTS (SELECT 1 FROM json_each(?) j WHERE json_extract(j.value,'$.id')=i.id AND json_extract(j.value,'$.done')=i.done AND (json_type(j.value,'$.name') IS NULL OR json_extract(j.value,'$.name')=i.name)))",trip,Date.now(),items.length,data),
  q('DELETE FROM items WHERE EXISTS(SELECT 1 FROM trips WHERE id=?) AND (done=1 OR id NOT IN (SELECT value FROM json_each(?)))',trip,JSON.stringify(carry))
  ])
  if(!result.meta.changes)return fail(409)
 }else if(op==='add'&&valid(name))await q('INSERT OR IGNORE INTO items(id,name,addedAt) VALUES (?,?,?)',id,name.trim(),now).run()
 else if(op==='many'&&Array.isArray(names)&&names.length&&names.length<=30&&names.every(valid))
  await DB.batch(names.map((n,i)=>q('INSERT OR IGNORE INTO items(id,name,addedAt) VALUES (?,?,?)',id.slice(0,32)+i.toString(16).padStart(4,'0'),n.trim(),now)))
+else if(op==='editItem'){
+ if(!device)return fail(403)
+ if(!valid(body.previous)||!valid(name)||/[\r\n]/.test(name))return fail(400)
+ const result=await q('UPDATE items SET name=? WHERE id=? AND name=? AND EXISTS (SELECT 1 FROM mb_devices WHERE id=? AND secret=? AND '+active+')',
+  name.trim(),id,body.previous,device.id,await hash(token),cutoff).run()
+ if(!result.meta.changes)return fail(409)
+}
 else if(op==='removeItem'){
  if(!device||body.confirm!==true||typeof done!=='boolean'||!valid(name))return fail(400)
  const result=await q('DELETE FROM items WHERE id=? AND name=? AND done=?',id,name,done?1:0).run()

@@ -22,7 +22,7 @@ public class Main extends Activity {
  boolean past,busy,login;
  JSONArray current=new JSONArray();
  Handler handler=new Handler(Looper.getMainLooper());
- Runnable timer=new Runnable(){public void run(){if(page==0&&!login&&!busy&&!past&&!dragging)request("list",null);handler.postDelayed(this,5000);}};
+ Runnable timer=new Runnable(){public void run(){if(page==0&&!login&&!busy&&!past&&!dragging&&(pullRefresh==null||!pullRefresh.pulling()))request("list",null);handler.postDelayed(this,5000);}};
  int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
  void bg(View v,int c){GradientDrawable g=new GradientDrawable();g.setColor(c);g.setCornerRadius(dp(11));if(c==white)g.setStroke(dp(1),line);v.setBackground(g);}
  void pad(View v,int x,int y){v.setPadding(dp(x),dp(y),dp(x),dp(y));}
@@ -159,7 +159,7 @@ public class Main extends Activity {
  void clearBasketPreferences(){
   SharedPreferences.Editor editor=prefs.edit();
   for(String k:prefs.getAll().keySet()){
-   if(k.startsWith("order.")||k.startsWith("custom.")||k.startsWith("oldest.")||k.startsWith("group."))editor.remove(k);
+   if(k.startsWith("dates.")||k.startsWith("order.")||k.startsWith("custom.")||k.startsWith("oldest.")||k.startsWith("group."))editor.remove(k);
   }
   editor.apply();
  }
@@ -411,12 +411,13 @@ public class Main extends Activity {
   }).start();
  }
  public void onResume(){super.onResume();handler.postDelayed(timer,5000);updates.resume();}
- public void onPause(){dragging=false;updates.pause();stopVoice();handler.removeCallbacks(timer);super.onPause();}
+ public void onPause(){stopRefresh();dragging=false;updates.pause();stopVoice();handler.removeCallbacks(timer);super.onPause();}
  int historyOffset;
  void screen(){
  screen(true);
  }
  void screen(boolean refresh){
+ pullRefresh=null;
  int offset=page==3&&past?historyOffset:0;
  page=0;returnAdmin=false;
  login=key.isEmpty()&&session.isEmpty();last="";
@@ -448,7 +449,7 @@ public class Main extends Activity {
  else{
   LinearLayout heading=box(false);heading.setGravity(Gravity.CENTER_VERTICAL);add(content,heading,-1,-2,5);
   add(heading,title,0,-2,0);
-  add(heading,btn("Ordenar",white,v->viewOptions("current",()->{
+  add(heading,btn("Preferências",white,v->viewOptions("current",()->{
    last="";try{display(current);}catch(Exception e){request("list",null);}
   })),-2,48,0);
  }
@@ -467,51 +468,23 @@ public class Main extends Activity {
   aiButton.setVisibility(aiEnabled?View.VISIBLE:View.GONE);
  add(row,new View(this),6,1,0);Button plus=btn("+",jade,v->submit());plus.setTextSize(24);plus.setContentDescription("Adicionar");add(row,plus,48,-1,0);
  }
- ScrollView scroll=new RefreshScroll();list=box(true);scroll.addView(list);add(content,scroll,-1,0,6);
+ ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);
+ list=box(true);scroll.addView(list);
+ pullRefresh=new PullRefreshLayout(this,scroll,()->{
+  if(page!=0||login||dragging)return false;
+  if(busy)return refreshing;
+  request(past?"history":"list",null);
+  return true;
+ });
+ add(content,pullRefresh,-1,0,6);
  if(!past){finishBtn=btn("Concluir compra",navy,v->choose(current,true));add(content,finishBtn,-1,50,8);}
  try{display(new JSONArray(read(past?"history":"list","[]")));}catch(Exception ignored){}
  if(offset>0)scroll.post(()->scroll.scrollTo(0,offset));
  if(refresh)request(past?"history":"list",null);
  }
- class RefreshScroll extends ScrollView {
-  final int slop=ViewConfiguration.get(Main.this).getScaledTouchSlop();
-  float startX,startY;
-  boolean eligible,pulling;
-  CharSequence previous;
-  RefreshScroll(){super(Main.this);setFillViewport(true);}
-  @Override public boolean dispatchTouchEvent(MotionEvent event){
-   int action=event.getActionMasked();
-   if(action==MotionEvent.ACTION_DOWN){
-    eligible=!canScrollVertically(-1);startX=event.getX();startY=event.getY();
-   }
-   float dy=event.getY()-startY;
-   if(event.getPointerCount()>1)eligible=false;
-   if(eligible&&!pulling&&action==MotionEvent.ACTION_MOVE){
-    if(dy < -slop||Math.abs(event.getX()-startX)>Math.max(slop,dy))eligible=false;
-    else if(dy>slop){
-     MotionEvent cancel=MotionEvent.obtain(event);
-     cancel.setAction(MotionEvent.ACTION_CANCEL);
-     super.dispatchTouchEvent(cancel);cancel.recycle();
-     pulling=true;previous=status.getText();
-    }
-   }
-   if(!pulling)return super.dispatchTouchEvent(event);
-   boolean ready=eligible&&dy>=dp(72);
-   if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL){
-    pulling=false;eligible=false;
-    list.animate().translationY(0).setDuration(150).start();
-    status.setText(previous);
-    if(ready&&action==MotionEvent.ACTION_UP&&page==0&&!login){
-     status.setText("A atualizar…");
-     if(!busy)request(past?"history":"list",null);
-    }
-   }else{
-    list.animate().cancel();
-    list.setTranslationY(Math.min(dp(48),Math.max(0,dy/2)));
-    status.setText(ready?"Larga para atualizar":"Arrasta para baixo para atualizar");
-   }
-   return true;
-  }
+ PullRefreshLayout pullRefresh;
+ void stopRefresh(){
+  if(pullRefresh!=null)pullRefresh.setBusy(false);
  }
  void switchTab(boolean next){if(busy){note("Aguarda a sincronização.");return;}if(past!=next){past=next;screen();}else request(past?"history":"list",null);}
  void about(){
@@ -523,6 +496,8 @@ public class Main extends Activity {
   LinearLayout options=box(true);pad(options,18,6);
   CheckBox group=new CheckBox(this);group.setText("Agrupar por categoria");
   group.setChecked(prefs.getBoolean("group."+basket,true));add(options,group,-1,-2,0);
+  CheckBox showDates=new CheckBox(this);showDates.setText("Mostrar data de adição");
+  showDates.setChecked(prefs.getBoolean("dates."+basket,true));add(options,showDates,-1,-2,0);
   add(options,label("Ordenação",16,ink,true),-1,-2,12);
   RadioGroup dates=new RadioGroup(this);
   RadioButton newest=new RadioButton(this),oldest=new RadioButton(this);
@@ -533,9 +508,9 @@ public class Main extends Activity {
   add(options,dates,-1,-2,4);
   add(options,label("Mantém o dedo no nome e arrasta para mudar a ordem dentro de cada grupo.",14,gray,false),-1,-2,8);
   ScrollView scroll=new ScrollView(this);scroll.addView(options);
-  new AlertDialog.Builder(this).setTitle("Ordenar artigos").setView(scroll)
+  new AlertDialog.Builder(this).setTitle("Preferências").setView(scroll)
    .setNegativeButton("Cancelar",null).setPositiveButton("Aplicar",(d,i)->{
-    prefs.edit().putBoolean("custom."+basket,custom.isChecked()).putBoolean("group."+basket,group.isChecked()).putBoolean("oldest."+basket,oldest.isChecked()).apply();
+    prefs.edit().putBoolean("dates."+basket,showDates.isChecked()).putBoolean("custom."+basket,custom.isChecked()).putBoolean("group."+basket,group.isChecked()).putBoolean("oldest."+basket,oldest.isChecked()).apply();
     refresh.run();
    }).show();
  }
@@ -545,8 +520,9 @@ public class Main extends Activity {
   if(stamp<0)return "Sem data de adição";
   return addedFormat.format(new Date(stamp));
  }
- LinearLayout datedItem(JSONObject item,TextView product){
+ LinearLayout datedItem(JSONObject item,TextView product,String basket){
   LinearLayout block=box(true);add(block,product,-1,-2,0);
+  if(!prefs.getBoolean("dates."+basket,true))return block;
   TextView date=label(addedDate(item),12,gray,false);
   if(item.optLong("addedAt",-1)>=0)date.setContentDescription("Adicionado a "+date.getText());
   date.setPadding(dp(product instanceof CheckBox?42:0),0,0,dp(7));
@@ -657,7 +633,7 @@ public class Main extends Activity {
   if(missing>0)action(overview,"Passar artigos em falta",false,v->choose(entries,false));
   if(entries.length()==0)add(overview,label("Compra sem artigos.",16,gray,false),-1,-2,4);
   String basket=trip.optString("id");
-  action(overview,"Ordenar artigos",false,v->viewOptions(basket,()->showTrip(trip,date,entries,purchased)));
+  action(overview,"Preferências",false,v->viewOptions(basket,()->showTrip(trip,date,entries,purchased)));
   boolean group=prefs.getBoolean("group."+basket,true);
   ArrayList<JSONObject> sorted=orderedItems(entries,group,basket);
   for(int state=0;state<=1;state++){
@@ -673,7 +649,7 @@ public class Main extends Activity {
     LinearLayout row=box(false);row.setGravity(Gravity.CENTER_VERTICAL);add(body,row,-1,-2,4);
     TextView product=label(item.optString("name"),16,ink,false);
     draggable(row,product,item,sorted,basket,group);
-    pad(product,0,4);add(row,datedItem(item,product),0,-2,0);addCategoryButton(row,item,trip.optString("id"));View divider=new View(this);divider.setBackgroundColor(line);add(body,divider,-1,1,0);
+    pad(product,0,4);add(row,datedItem(item,product,basket),0,-2,0);addCategoryButton(row,item,trip.optString("id"));View divider=new View(this);divider.setBackgroundColor(line);add(body,divider,-1,1,0);
    }
   }
   action(column,"Eliminar compra do histórico",true,v->
@@ -705,9 +681,34 @@ public class Main extends Activity {
   status.setText("A guardar marcações…");
   if(!busy)sendEdit();
  }
+ void editItem(String id,CheckBox product){
+  String previous=product.getText().toString();
+  EditText value=input("Artigo e quantidade");
+  value.setSingleLine();value.setText(previous);value.setSelection(previous.length());
+  LinearLayout form=box(true);pad(form,20,8);add(form,value,-1,54,0);
+  AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Editar artigo").setView(form)
+   .setNegativeButton("Cancelar",null).setPositiveButton("Guardar",null).show();
+  dialog.getButton(-1).setOnClickListener(v->{
+   String name=value.getText().toString().trim();
+   if(name.isEmpty()||name.length()>120){value.setError("Indica um artigo com até 120 caracteres.");return;}
+   if(name.equals(previous)){dialog.dismiss();return;}
+   if(busy&&!acceptsEdits){note("Aguarda a sincronização.");return;}
+   dialog.dismiss();last="";
+   product.setText(name);
+   edits.rename(id,previous,name);
+   status.setText("A guardar o artigo…");
+   if(!busy)sendEdit();
+  });
+  value.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+  value.setOnEditorActionListener((v,a,e)->{
+   if(a!=android.view.inputmethod.EditorInfo.IME_ACTION_DONE)return false;
+   dialog.getButton(-1).performClick();return true;
+  });
+  value.requestFocus();
+ }
  void sendEdit(){
   BasketActions.Edit edit=edits.next();
-  request(edit.name==null?"check":"removeItem",edit.fields());
+  request(edit.operation(),edit.fields());
  }
  void display(JSONArray data)throws Exception{
  String snapshot=data.toString();
@@ -748,9 +749,13 @@ public class Main extends Activity {
  cb.setOnClickListener(v->mark(cb,id));LinearLayout itemRow=box(false);bg(itemRow,white);bg(cb,0);
  itemRow.setGravity(Gravity.CENTER_VERTICAL);cb.setMinHeight(dp(48));pad(cb,10,3);
  draggable(itemRow,cb,o,sorted,"current",group);
- add(itemRow,datedItem(o,cb),0,-2,0);addCategoryButton(itemRow,o,null);
- String itemName=o.getString("name");
+ add(itemRow,datedItem(o,cb,"current"),0,-2,0);addCategoryButton(itemRow,o,null);
+ ImageButton pencil=new ImageButton(this);
+ pencil.setImageResource(getResources().getIdentifier("edit_item","drawable",getPackageName()));
+ bg(pencil,0);pencil.setContentDescription("Editar "+o.getString("name"));pencil.setTooltipText("Editar artigo");
+ pencil.setOnClickListener(v->editItem(id,cb));add(itemRow,pencil,48,48,0);
  Button remove=btn("Retirar",0,v->{
+  String itemName=cb.getText().toString();
   new AlertDialog.Builder(this).setTitle("Retirar «"+itemName+"»?").setMessage("O artigo vai sair da lista atual de toda a família. O histórico mantém-se.").setNegativeButton("Cancelar",null).setPositiveButton("Retirar",(dialog,which)->{
    if(busy&&!acceptsEdits){note("Aguarda a sincronização.");return;}
    last="";
@@ -760,7 +765,7 @@ public class Main extends Activity {
    if(!busy)sendEdit();
   }).show();
  });
- remove.setTextColor(0xffa42c37);remove.setContentDescription("Retirar "+itemName+" da lista atual");
+ remove.setTextColor(0xffa42c37);remove.setContentDescription("Retirar "+o.getString("name")+" da lista atual");
  add(itemRow,remove,-2,52,0);add(list,itemRow,-1,-2,8);
  }}
  last=snapshot;
@@ -983,7 +988,7 @@ public class Main extends Activity {
   if(busy){note("A atualizar. Tenta novamente.");return;}busy=true;
   boolean reading=op.equals("list")||op.equals("history"),adding=op.equals("add");
   refreshing=op.equals("list");
-  acceptsEdits=refreshing||op.equals("check")||op.equals("removeItem")||(!past&&page==0&&(adding||op.equals("many")||op.equals("pick")));
+  acceptsEdits=refreshing||op.equals("editItem")||op.equals("check")||op.equals("removeItem")||(!past&&page==0&&(adding||op.equals("many")||op.equals("pick")));
   if(login||!reading&&!op.equals("check"))status.setText("A sincronizar…");
   if(adding||login)field.setEnabled(false);
   String access=key,existing=session;
@@ -1007,7 +1012,7 @@ public class Main extends Activity {
     if(!op.equals("logout")&&!read(cache,"").equals(data.toString()))prefs.edit().putString(cache,seal(cache,data.toString())).apply();
     runOnUiThread(()->{
      if(isDestroyed())return;busy=false;
-     acceptsEdits=false;refreshing=false;
+     acceptsEdits=false;refreshing=false;stopRefresh();
      if(dragging&&op.equals("list"))return;
      if(op.equals("logout")){reset();return;}
      if(tripEdit){
@@ -1040,8 +1045,13 @@ public class Main extends Activity {
      try{display(data);status.setText(past?"Até 50 compras · Mais recentes primeiro":"Lista da família · Atualizada");}catch(Exception e){status.setText("Não foi possível ler a lista.");}
     });
    }catch(Exception e){runOnUiThread(()->{if(isDestroyed())return;busy=false;if(login||adding)field.setEnabled(true);if(login)key="";
-    acceptsEdits=false;refreshing=false;
-    if(op.equals("removeItem")&&"HTTP409".equals(e.getMessage())){
+    acceptsEdits=false;refreshing=false;stopRefresh();
+    if(op.equals("editItem")&&"HTTP400".equals(e.getMessage())){
+     note("Para editar artigos, atualiza o servidor para a versão 2.11.");
+     if(edits.hasNext())sendEdit();else{try{display(current);}catch(Exception ignored){}}
+     return;
+    }
+    if((op.equals("editItem")||op.equals("removeItem"))&&"HTTP409".equals(e.getMessage())){
      note("O artigo foi alterado ou já não está na lista.");
      if(edits.hasNext())sendEdit();else{
       try{display(current);}catch(Exception ignored){}
@@ -1050,7 +1060,7 @@ public class Main extends Activity {
      return;
     }
     if(op.equals("list")&&edits.hasNext()&&!"HTTP403".equals(e.getMessage())){sendEdit();return;}
-    if(op.equals("check")||op.equals("removeItem")||edits.hasNext()){
+    if(op.equals("check")||op.equals("removeItem")||op.equals("editItem")||edits.hasNext()){
      edits.clear();
      if(!"HTTP403".equals(e.getMessage())){
       try{display(current);}catch(Exception ignored){}
