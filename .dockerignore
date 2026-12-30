@@ -18,3 +18,7 @@
 !servidor/worker/
 !servidor/worker/index.js
 android/BuildConfig.java
+
+!servidor/mcp/
+!servidor/mcp/test.mjs
+!servidor/mcp/Worker-MCP.js

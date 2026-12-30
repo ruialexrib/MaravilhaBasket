@@ -1,5 +1,11 @@
 # Project status
 
+## Android 2.18 (20) | Basket editing, preferences and refresh
+
+Deploy Worker 2.11 before distributing the Android changes. No D1 migration is required. Active devices can rename a current item by ID and previous name. Conflicting edits return 409. The original timestamp and checked state survive edits. Older Workers still support the existing operations, but cannot save edits.
+
+Android 2.18 adds a pencil, per-basket date visibility under Preferências and a pull indicator for the current list and history. Docker debug build and isolated tests passed, including queued edits, duplicate names, stale requests and pull gestures. Repository checks passed. Docker release tests passed. The locally signed APK installed over the verified 2.17 release on an API 33 emulator without uninstalling. No family endpoint was found in the APK. Layout and live sync remain unverified. No production Worker or database changes.
+
 ## Architecture overview and local build
 
 Added a README diagram covering Android sync, the family Worker, D1 and optional GroqCloud and MCP connections. Docker tests passed and the Android 2.17 (19) debug APK passed SHA-256 verification. The signed release APK matched the 2.16 certificate and installed over 2.16 on an API 33 emulator. No Worker or production data changes.

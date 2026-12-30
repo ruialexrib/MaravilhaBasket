@@ -15,6 +15,15 @@ public class BasketActionsTest {
    assert times.equals(oldest?Arrays.asList(2L,5L,5L,-1L,-1L):Arrays.asList(5L,5L,2L,-1L,-1L));
   }
   BasketActions queue=new BasketActions();
+  queue.rename("a","Milk","Milk 1");
+  queue.rename("a","Milk 1","Milk 2");
+  queue.check("a",true);
+  queue.remove("a",true,"Milk 2");
+  BasketActions.Edit rename=queue.next();
+  assert rename.operation().equals("editItem")&&rename.fields().get("previous").equals("Milk");
+  assert rename.fields().get("name").equals("Milk 2");
+  assert queue.next().operation().equals("check");
+  assert queue.next().operation().equals("removeItem");
   queue.check("a",true);
   queue.check("b",true);
   queue.check("a",false);
