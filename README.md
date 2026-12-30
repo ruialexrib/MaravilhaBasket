@@ -6,7 +6,7 @@
 
 ### A shared family shopping list with optional AI suggestions.
 
-[![Version 2.19](docs/assets/version.svg)](https://github.com/ruialexrib/maravilha-basket/releases/tag/v2.19)
+[![Version 2.19.1](docs/assets/version.svg)](https://github.com/ruialexrib/maravilha-basket/releases/tag/v2.19.1)
 ![Android 8 or later](https://img.shields.io/badge/Android-8%2B-16835f?logo=android&logoColor=white)
 
 [![Android](https://github.com/ruialexrib/maravilha-basket/actions/workflows/android.yml/badge.svg)](https://github.com/ruialexrib/maravilha-basket/actions/workflows/android.yml)
@@ -26,7 +26,7 @@ Type or dictate items in European Portuguese, share the list with your family an
 
 *Android 2.16 and ChatGPT MCP 0.2 demo with sample groceries and simulated AI and MCP responses. MCP write access is optional and requires explicit confirmation.*
 
-**Upgrading to 2.19:** no Worker or database changes are needed when upgrading from 2.18.
+**Upgrading to 2.19.1:** no Worker or database changes are needed when upgrading from 2.18.
 
 ## AI suggestions and categories
 
