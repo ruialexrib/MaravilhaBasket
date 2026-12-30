@@ -595,8 +595,8 @@ public class Main extends Activity {
   ImageButton tag=new ImageButton(this);
   tag.setImageResource(getResources().getIdentifier("category","drawable",getPackageName()));
   String hint="Alterar categoria de "+item.optString("name")+" · "+item.optString("category");
-  tag.setContentDescription(hint);tag.setTooltipText(hint);bg(tag,0xffe6f8f2);
-  tag.setOnClickListener(v->categoryPicker(item,trip));add(row,tag,48,48,3);
+  tag.setContentDescription(hint);tag.setTooltipText(hint);bg(tag,0);
+  tag.setOnClickListener(v->categoryPicker(item,trip));add(row,tag,48,48,0);
  }
  void categoryPicker(JSONObject item,String trip){
   if(busy){note("Aguarda a sincronização.");return;}

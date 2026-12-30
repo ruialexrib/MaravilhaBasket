@@ -1,5 +1,9 @@
 # Project status
 
+## Android 2.19.1 (22) | Category icon
+
+Removed the tinted background and top margin from the category button in current and historical baskets. It matches the transparent 48 dp edit and removal controls. Docker tests and debug and signed builds passed, including upgrade detection from 2.19. No API or database changes. Visual review on a physical phone remains pending.
+
 ## Android 2.19 (21) | Remove item icon
 
 The current basket uses a red bin icon with the same 48 dp touch target as the pencil. The item-specific accessibility label and removal confirmation remain. Docker debug and release builds and isolated tests passed. The signed APK includes the drawable and no family endpoint was detected. No Worker or database changes. Visual and interaction checks on a physical phone remain pending.
