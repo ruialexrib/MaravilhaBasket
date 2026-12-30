@@ -6,7 +6,7 @@
 
 ### A shared family shopping list with optional AI suggestions.
 
-[![Version 2.22](docs/assets/version.svg)](https://github.com/ruialexrib/maravilha-basket/releases/tag/v2.22)
+[![Version 2.22.1](docs/assets/version.svg)](https://github.com/ruialexrib/maravilha-basket/releases/tag/v2.22.1)
 ![Android 8 or later](https://img.shields.io/badge/Android-8%2B-16835f?logo=android&logoColor=white)
 
 [![Android](https://github.com/ruialexrib/maravilha-basket/actions/workflows/android.yml/badge.svg)](https://github.com/ruialexrib/maravilha-basket/actions/workflows/android.yml)
@@ -22,7 +22,7 @@ Developed by [Rui Ribeiro](https://github.com/ruialexrib)
 
 Type or dictate items in European Portuguese, share the list with your family and tick things off as you shop. GroqCloud can suggest groceries you often buy, list ingredients for a dish and group items by category. All AI features are optional. An [optional ChatGPT integration (read-only by default)](#connect-chatgpt-optional-mcp) can consult the list and recent shopping history.
 
-**Upgrading to Android 2.22:** deploy Worker 2.13 to enable recipes. Keep the existing database and GroqCloud configuration. No schema migration is required.
+**Upgrading from Android 2.22:** recipe dictation uses the existing Worker 2.13 and GroqCloud configuration. No database changes are required.
 
 ## Add by barcode
 
@@ -33,6 +33,8 @@ Tap the barcode icon beside **Voz** and **IA**. Allow camera access, centre an E
 ## AI suggestions, recipes and categories
 
 **Recipes (Android 2.22 and Worker 2.13).** In the current basket, tap **IA → Assistente de receitas**, enter a dish, choose 1 to 20 servings and tap **Gerar ingredientes**. Review the quantities and tick the ingredients to buy. Items matched by name in the current basket are marked **Já está no cesto**. Check variants and quantities before tapping **Adicionar**. The preview does not change the basket.
+
+**Recipe dictation (Android 2.22.1).** Tap the microphone beside the dish name to dictate a single phrase in European Portuguese. Review or edit it before generating ingredients. This uses the same local recognition preference and optional phone service as list dictation.
 
 **Suggestions.** Tap **IA**, choose **Artigos habituais** if prompted and confirm the request. The Worker checks the last ten trips for missing products bought at least twice. It groups common pack sizes and uses the time between purchases to avoid suggesting items too soon. Choose what you need and tap **Guardar**. Only selected items are added.
 

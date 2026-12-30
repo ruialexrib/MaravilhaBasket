@@ -1,5 +1,11 @@
 # Project status
 
+## Android 2.22.1 (26) | Recipe dictation
+
+The dish field now has a microphone. Local and optional phone recognition share the existing voice preference. Distinct request codes keep a spoken dish out of the list-entry flow. No new permissions, server changes or production writes. Docker tests and signed builds passed. The signed update installed over 2.22 on Android 13 without granting microphone access.
+
+An isolated Android 13 emulator test injected speech results and verified punctuation, cancellation, preserving servings, manual confirmation and ingredient selection. Real microphone input, permission prompts, rotation and vendor recognition services still need device checks.
+
 ## Android 2.22 (25) and Worker 2.13 | Recipe assistant
 
 Deploy Worker 2.13 with the existing D1 binding and credentials before Android 2.22. No schema migration. The existing GroqCloud configuration enables the recipes option via the list response header. Older servers retain the habitual suggestions flow. Roll back to 2.12 to hide recipes without removing saved ingredients.

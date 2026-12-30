@@ -11,6 +11,18 @@ import org.json.*;
 final class RecipeAssistant {
  private final Main host;
  private AlertDialog waiting;
+ private EditText dishField;
+
+ boolean acceptsVoice(){return dishField!=null&&dishField.isAttachedToWindow()&&host.canAdd();}
+ void dictated(ArrayList<String> results){
+  if(!acceptsVoice())return;
+  String first=results==null||results.isEmpty()?null:results.get(0);
+  String text=first==null?"":first.replaceAll("\\s+"," ").trim();
+  if(text.isEmpty()){host.note("Não percebi o prato. Tenta novamente.");return;}
+  if(text.length()>120){dishField.setError("Diz um prato com até 120 caracteres.");return;}
+  dishField.setText(text);dishField.setSelection(text.length());dishField.setError(null);
+  dishField.requestFocus();
+ }
 
  RecipeAssistant(Main host){this.host=host;}
 
@@ -19,7 +31,12 @@ final class RecipeAssistant {
   host.add(form,host.label("O que queres cozinhar?",16,host.ink,true),-1,-2,0);
   EditText dish=host.input("Ex.: bacalhau com natas");
   dish.setSingleLine();dish.setText(previous);dish.setSelection(previous.length());dish.setSaveEnabled(false);
-  host.add(form,dish,-1,52,6);
+  LinearLayout dishRow=host.box(false);host.add(form,dishRow,-1,52,6);
+  host.add(dishRow,dish,0,-1,0);host.add(dishRow,new View(host),6,1,0);
+  ImageButton mic=new ImageButton(host);host.bg(mic,host.white);
+  mic.setImageResource(host.getResources().getIdentifier("microphone","drawable",host.getPackageName()));
+  mic.setContentDescription("Ditar o prato");mic.setTooltipText("Ditar o prato");
+  mic.setOnClickListener(v->host.speak(true));host.add(dishRow,mic,48,48,0);
   host.add(form,host.label("Número de pessoas",16,host.ink,true),-1,-2,12);
   LinearLayout line=host.box(false);host.add(form,line,-1,50,6);
   EditText people=host.input("1 a 20");people.setContentDescription("Número de pessoas");
@@ -32,6 +49,8 @@ final class RecipeAssistant {
   ScrollView scroll=new ScrollView(host);scroll.addView(form);
   AlertDialog dialog=new AlertDialog.Builder(host).setTitle("Assistente de receitas").setView(scroll)
    .setNegativeButton("Cancelar",null).setPositiveButton("Gerar ingredientes",null).show();
+  dishField=dish;
+  dialog.setOnDismissListener(d->{if(dishField==dish)dishField=null;});
   dialog.getButton(-1).setOnClickListener(v->{
    String text=dish.getText().toString().trim();
    if(text.isEmpty()||text.length()>120||text.matches(".*\\p{C}.*")){dish.setError("Indica um prato com até 120 caracteres.");return;}
