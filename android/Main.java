@@ -754,7 +754,10 @@ public class Main extends Activity {
  pencil.setImageResource(getResources().getIdentifier("edit_item","drawable",getPackageName()));
  bg(pencil,0);pencil.setContentDescription("Editar "+o.getString("name"));pencil.setTooltipText("Editar artigo");
  pencil.setOnClickListener(v->editItem(id,cb));add(itemRow,pencil,48,48,0);
- Button remove=btn("Retirar",0,v->{
+ ImageButton remove=new ImageButton(this);
+ remove.setImageResource(getResources().getIdentifier("remove_item","drawable",getPackageName()));
+ bg(remove,0);remove.setTooltipText("Retirar artigo");
+ remove.setOnClickListener(v->{
   String itemName=cb.getText().toString();
   new AlertDialog.Builder(this).setTitle("Retirar «"+itemName+"»?").setMessage("O artigo vai sair da lista atual de toda a família. O histórico mantém-se.").setNegativeButton("Cancelar",null).setPositiveButton("Retirar",(dialog,which)->{
    if(busy&&!acceptsEdits){note("Aguarda a sincronização.");return;}
@@ -765,8 +768,8 @@ public class Main extends Activity {
    if(!busy)sendEdit();
   }).show();
  });
- remove.setTextColor(0xffa42c37);remove.setContentDescription("Retirar "+o.getString("name")+" da lista atual");
- add(itemRow,remove,-2,52,0);add(list,itemRow,-1,-2,8);
+ remove.setContentDescription("Retirar "+o.getString("name")+" da lista atual");
+ add(itemRow,remove,48,48,0);add(list,itemRow,-1,-2,8);
  }}
  last=snapshot;
  }
