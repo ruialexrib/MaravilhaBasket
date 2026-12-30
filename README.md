@@ -6,7 +6,7 @@
 
 ### A shared family shopping list with optional AI suggestions.
 
-[![Version 2.21](docs/assets/version.svg)](https://github.com/ruialexrib/maravilha-basket/releases/tag/v2.21)
+[![Version 2.22](docs/assets/version.svg)](https://github.com/ruialexrib/maravilha-basket/releases/tag/v2.22)
 ![Android 8 or later](https://img.shields.io/badge/Android-8%2B-16835f?logo=android&logoColor=white)
 
 [![Android](https://github.com/ruialexrib/maravilha-basket/actions/workflows/android.yml/badge.svg)](https://github.com/ruialexrib/maravilha-basket/actions/workflows/android.yml)
@@ -20,13 +20,13 @@ Developed by [Rui Ribeiro](https://github.com/ruialexrib)
 
 </div>
 
-Type or dictate items in European Portuguese, share the list with your family and tick things off as you shop. GroqCloud can suggest groceries you often buy and group them by category. Both features are optional. An [optional ChatGPT integration (read-only by default)](#connect-chatgpt-optional-mcp) can consult the list and recent shopping history.
+Type or dictate items in European Portuguese, share the list with your family and tick things off as you shop. GroqCloud can suggest groceries you often buy, list ingredients for a dish and group items by category. All AI features are optional. An [optional ChatGPT integration (read-only by default)](#connect-chatgpt-optional-mcp) can consult the list and recent shopping history.
 
 <img src="docs/assets/maravilhabasket-tour.gif" width="912" alt="Android 2.16 walkthrough of AI suggestions, categories and shopping history, followed by a simulated ChatGPT MCP conversation that suggests a recipe and adds five ingredients after confirmation. The progress runs continuously through all 12 steps.">
 
 *Android 2.16 and ChatGPT MCP 0.2 demo with sample groceries and simulated AI and MCP responses. MCP write access is optional and requires explicit confirmation.*
 
-**Upgrading from Android 2.20:** keep Worker 2.12 and the existing database. No server update is required.
+**Upgrading to Android 2.22:** deploy Worker 2.13 to enable recipes. Keep the existing database and GroqCloud configuration. No schema migration is required.
 
 ## Add by barcode
 
@@ -34,9 +34,11 @@ Tap the barcode icon beside **Voz** and **IA**. Allow camera access, centre an E
 
 [ZXing Core](https://github.com/zxing/zxing) decodes frames on the phone. The app sends the number directly to [Open Food Facts](https://world.openfoodfacts.org/) for a live lookup. It sends no photographs, family list or credentials and stores no barcode catalogue. Product data is community supplied under [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). Coverage varies by product.
 
-## AI suggestions and categories
+## AI suggestions, recipes and categories
 
-**Suggestions.** Tap **IA** next to **Voz** and confirm the request. The Worker checks the last ten trips for missing products bought at least twice. It groups common pack sizes and uses the time between purchases to avoid suggesting items too soon. Choose what you need and tap **Guardar**. Only selected items are added.
+**Recipes (Android 2.22 and Worker 2.13).** In the current basket, tap **IA → Assistente de receitas**, enter a dish, choose 1 to 20 servings and tap **Gerar ingredientes**. Review the quantities and tick the ingredients to buy. Items matched by name in the current basket are marked **Já está no cesto**. Check variants and quantities before tapping **Adicionar**. The preview does not change the basket.
+
+**Suggestions.** Tap **IA**, choose **Artigos habituais** if prompted and confirm the request. The Worker checks the last ten trips for missing products bought at least twice. It groups common pack sizes and uses the time between purchases to avoid suggesting items too soon. Choose what you need and tap **Guardar**. Only selected items are added.
 
 **Categories.** Automatic classification has a separate switch. Unclassified items appear under **Outros**. Tap the tag beside any item to correct its category for the whole family, including past trips. Manual choices take priority and work without AI.
 
@@ -49,9 +51,10 @@ Tap the barcode icon beside **Voz** and **IA**. Allow camera access, centre an E
 | Feature | What the Worker sends to Groq |
 | --- | --- |
 | Suggestions | Names and purchase counts for up to 30 eligible items per confirmed request. Up to 12 suggestions are shown. Matching results are reused for up to 24 hours. Purchase dates stay on the Worker. |
+| Recipes | Only the dish description and serving count. Up to 24 ingredients per preview and one request per family every 15 seconds. The Worker checks for duplicates locally. |
 | Automatic classification | Category labels and up to 20 unclassified item names per minute from the list or history while enabled. |
 
-Groq usage may incur charges. Use **Desativar** in the suggestions settings to remove the key and turn off both features.
+Groq usage may incur charges. Use **Desativar** in the suggestions settings to remove the key and turn off all AI features.
 
 </details>
 
@@ -85,7 +88,7 @@ flowchart TD
 
 When someone adds milk, the Worker checks their session and saves the item in D1 alongside the shared list and shopping history. Other phones pick up the change on their next refresh. The active list normally checks every five seconds.
 
-GroqCloud provides optional suggestions and categories. ChatGPT uses a separate Worker with read-only access by default. The Android app checks GitHub Releases directly for updates.
+GroqCloud provides optional suggestions, ingredient lists and categories. ChatGPT uses a separate Worker with read-only access by default. The Android app checks GitHub Releases directly for updates.
 
 ## Get started
 
@@ -111,7 +114,7 @@ One person sets this up once per family. The Worker runs the API and D1 stores t
    node servidor/preparar.mjs
    ```
 
-5. **Deploy the API.** Open the private folder printed by the command. In the Worker's **Edit code** screen, replace the sample code with the contents of the generated `Worker.js` and select **Deploy**. Open the Worker's HTTPS URL in a browser and check for `MaravilhaBasket 2.12 | D1 OK`.
+5. **Deploy the API.** Open the private folder printed by the command. In the Worker's **Edit code** screen, replace the sample code with the contents of the generated `Worker.js` and select **Deploy**. Open the Worker's HTTPS URL in a browser and check for `MaravilhaBasket 2.13 | D1 OK`.
 6. **Connect the family.** Share the Worker URL and the code in `Family.txt` privately with family members. Keep `Administrator.txt` for the administrator. Never commit any of the three generated files. Follow [Get started](#get-started) on each phone.
 
 [Server setup and security](docs/SETUP.md) · [Backups and recovery](docs/SETUP.md#export-and-recovery) · [Build with Docker](docs/COMPILAR.md)

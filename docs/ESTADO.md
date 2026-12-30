@@ -1,5 +1,13 @@
 # Project status
 
+## Android 2.22 (25) and Worker 2.13 | Recipe assistant
+
+Deploy Worker 2.13 with the existing D1 binding and credentials before Android 2.22. No schema migration. The existing GroqCloud configuration enables the recipes option via the list response header. Older servers retain the habitual suggestions flow. Roll back to 2.12 to hide recipes without removing saved ingredients.
+
+Only the dish and serving count go to GroqCloud for the preview. Ingredient names, amounts and units are validated. The Worker records a family rate-limit timestamp in mb_config and rechecks the basket before adding selected ingredients. Preview results are excluded from the Android basket cache. Matching uses normalized names and explicit package sizes, so synonyms and brand variants may need manual review.
+
+Docker tests with simulated GroqCloud replies cover permissions, configuration, request contents, malformed responses, throttling, duplicate checks and idempotent writes. After a timing failure in the initial emulator test, confirmation now waits for an active refresh. The API 33 fixture verified changing servings, skipping an existing item and adding only 250 g of flour during a forced refresh. A live GroqCloud GPT-OSS 20B request through the local Worker returned eight validated ingredients for four servings. The isolated database stayed empty until confirmation and a repeated submission kept exactly two selected items. Docker builds passed and the signed APK installed over 2.21 on Android 13. No production changes. Deployed D1 and physical device checks remain pending.
+
 ## Android 2.21 (24) | Barcode entry
 
 Scan EAN-8, EAN-13, UPC-A or UPC-E in the current basket. ZXing Core 3.5.4 reads frames locally. Only the validated number is sent to Open Food Facts. The user reviews the name, brand and package size in the existing form before adding an item. Failures offer manual entry, voice or cancellation. No stored barcode catalogue, Worker deployment or D1 changes. Keep Worker 2.12 for detailed items.
