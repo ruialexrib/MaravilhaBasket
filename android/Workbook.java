@@ -35,7 +35,7 @@ final class Workbook {
  }
  private void sheet(int n,String... headings)throws IOException{
   line=0;entry("xl/worksheets/sheet"+n+".xml","<worksheet xmlns='"+NS+"'><sheetViews><sheetView workbookViewId='0'><pane ySplit='1' topLeftCell='A2' activePane='bottomLeft' state='frozen'/></sheetView></sheetViews><cols>");
-  int[] widths=n==1?new int[]{60,22,44,24}:new int[]{24,60,22,44,44,24};
+  int[] widths=n==1?new int[]{60,22,44,24,16,14,55}:new int[]{24,60,22,44,44,24,16,14,55};
   for(int j=1;j<=widths.length;j++)text("<col min='"+j+"' max='"+j+"' width='"+widths[j-1]+"' customWidth='1'/>");
   text("</cols><sheetData>");row(headings);
  }
@@ -54,11 +54,11 @@ final class Workbook {
   entry("xl/styles.xml","<styleSheet xmlns='"+NS+"'>"+fonts+fills+styles+"</cellXfs><cellStyles count='1'><cellStyle name='Normal' xfId='0' builtinId='0'/></cellStyles></styleSheet>");
   java.text.SimpleDateFormat fmt=new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss",Locale.ROOT);
   fmt.setTimeZone(TimeZone.getTimeZone("Europe/Lisbon"));
-  sheet(1,"Item and quantity","Status","Item ID","Added (Lisbon)");
+  sheet(1,"Item and quantity","Status","Item ID","Added (Lisbon)","Quantity","Unit","Notes");
   JSONArray items=data.getJSONArray("items");
-  for(int i=0;i<items.length();i++){JSONObject x=items.getJSONObject(i);row(x.getString("name"),state(x),x.getString("id"),x.isNull("addedAt")?"":fmt.format(new Date(x.getLong("addedAt"))));}
-  end("D");
-  sheet(2,"Date and time (Lisbon)","Item and quantity","Status","Trip ID","Item ID","Added (Lisbon)");
+  for(int i=0;i<items.length();i++){JSONObject x=items.getJSONObject(i);JSONArray d=ItemDetails.details(x);row(x.getString("name"),state(x),x.getString("id"),x.isNull("addedAt")?"":fmt.format(new Date(x.getLong("addedAt"))),d.optString(0),d.optString(1),d.optString(2));}
+  end("G");
+  sheet(2,"Date and time (Lisbon)","Item and quantity","Status","Trip ID","Item ID","Added (Lisbon)","Quantity","Unit","Notes");
   JSONArray trips=data.getJSONArray("trips");
   for(int j=0;j<trips.length();j++){
    JSONObject trip=trips.getJSONObject(j);
@@ -66,9 +66,9 @@ final class Workbook {
    JSONArray contents=trip.getJSONArray("items");
    if(contents.length()==0)row(date,"","",trip.getString("id"),"","");
    for(int i=0;i<contents.length();i++){
-    JSONObject x=contents.getJSONObject(i);row(date,x.getString("name"),state(x),trip.getString("id"),x.getString("id"),x.isNull("addedAt")?"":fmt.format(new Date(x.getLong("addedAt"))));
+    JSONObject x=contents.getJSONObject(i);JSONArray d=ItemDetails.details(x);row(date,x.getString("name"),state(x),trip.getString("id"),x.getString("id"),x.isNull("addedAt")?"":fmt.format(new Date(x.getLong("addedAt"))),d.optString(0),d.optString(1),d.optString(2));
    }
   }
-  end("F");
+  end("I");
  }
 }
