@@ -28,6 +28,10 @@ def check_manifest(root, debug):
                                  "android.permission.REQUEST_INSTALL_PACKAGES"}
     if int(root.get(ANDROID + "versionCode", "0")) >= 24:
         expected_permissions.add("android.permission.CAMERA")
+    notifications = int(root.get(ANDROID + "versionCode", "0")) >= 27
+    if notifications:
+        expected_permissions.update({"android.permission.POST_NOTIFICATIONS", "android.permission.ACCESS_NETWORK_STATE",
+                                     "android.permission.WAKE_LOCK", "com.google.android.c2dm.permission.RECEIVE"})
     require(set(permissions) == expected_permissions,
             "Unexpected permissions")
     app = root.find("application")
@@ -39,7 +43,22 @@ def check_manifest(root, debug):
         require(app.get(ANDROID + "debuggable", "false") == "false", "Debuggable release")
     components = [c for c in app if c.tag in ("activity", "activity-alias", "service", "receiver", "provider")]
     activity, receiver = app.find("activity"), app.find("receiver")
-    require(len(components) == 2 and activity is not None and receiver is not None and
+    if notifications:
+        services = {node.get(ANDROID + "name"): node for node in app.findall("service")}
+        job = "com.google.android.datatransport.runtime.scheduling.jobscheduling.JobInfoSchedulerService"
+        require(set(services) == {PACKAGE + ".FamilyMessages", job,
+                                  "com.google.firebase.components.ComponentDiscoveryService",
+                                  "com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"}
+                and all(s.get(ANDROID + "exported") == "false" for s in services.values())
+                and services[job].get(ANDROID + "permission") == "android.permission.BIND_JOB_SERVICE"
+                and app.get(ANDROID + "name") == PACKAGE + ".BasketApp", "Review notification services")
+        push = next((r for r in app.findall("receiver") if r.get(ANDROID + "name") ==
+                     "com.google.firebase.iid.FirebaseInstanceIdReceiver"), None)
+        require(push is not None and push.get(ANDROID + "permission") == "com.google.android.c2dm.permission.SEND"
+                and push.get(ANDROID + "exported") == "true"
+                and [a.get(ANDROID + "name") for a in push.findall("intent-filter/action")] ==
+                ["com.google.android.c2dm.intent.RECEIVE"], "Review protected FCM receiver")
+    require(len(components) == (7 if notifications else 2) and activity is not None and receiver is not None and
             activity.get(ANDROID + "name") in (".Main", PACKAGE + ".Main") and
             receiver.get(ANDROID + "name") == PACKAGE + ".InstallResult" and
             receiver.get(ANDROID + "exported") == "false" and len(receiver) == 0,

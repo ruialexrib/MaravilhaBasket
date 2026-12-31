@@ -1,5 +1,9 @@
 # Project status
 
+## Android 2.23 (27) | Worker 2.14 | Family notifications
+
+Optional FCM alerts exclude the originating device session. D1 stores tokens, counters and delivery times in mb_push. Messages contain counts and a recipient digest. Synthetic Node tests cover grouping, completion, retries and unsubscribe. Configure both secrets, deploy the Worker and enable its minute trigger before opting in on Android (see README). Production health reported Worker 2.14. Docker tests passed. Firebase accepted HTTP v1 sends using the Worker delivery function locally. An isolated Android 13 test build displayed both notification types after backgrounding. The signed APK matched the pinned certificate and upgraded 2.22.1 in place on Android 13. Launch confirmed. No production basket writes. Production scheduling and physical watch mirroring remain unverified. Rolling back to 2.13 disables dispatch and leaves subscription data in D1.
+
 ## Android 2.22.1 (26) | Recipe dictation
 
 The dish field now has a microphone. Local and optional phone recognition share the existing voice preference. Distinct request codes keep a spoken dish out of the list-entry flow. No new permissions, server changes or production writes. Docker tests and signed builds passed. The signed update installed over 2.22 on Android 13 without granting microphone access.

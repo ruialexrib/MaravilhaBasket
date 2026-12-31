@@ -6,7 +6,7 @@
 
 ### A shared family shopping list with optional AI suggestions.
 
-[![Version 2.22.1](docs/assets/version.svg)](https://github.com/ruialexrib/maravilha-basket/releases/tag/v2.22.1)
+[![Version 2.23](docs/assets/version.svg)](https://github.com/ruialexrib/maravilha-basket/releases/tag/v2.23)
 ![Android 8 or later](https://img.shields.io/badge/Android-8%2B-16835f?logo=android&logoColor=white)
 
 [![Android](https://github.com/ruialexrib/maravilha-basket/actions/workflows/android.yml/badge.svg)](https://github.com/ruialexrib/maravilha-basket/actions/workflows/android.yml)
@@ -22,7 +22,7 @@ Developed by [Rui Ribeiro](https://github.com/ruialexrib)
 
 Type or dictate items in European Portuguese, share the list with your family and tick things off as you shop. GroqCloud can suggest groceries you often buy, list ingredients for a dish and group items by category. All AI features are optional. An [optional ChatGPT integration (read-only by default)](#connect-chatgpt-optional-mcp) can consult the list and recent shopping history.
 
-**Upgrading from Android 2.22:** recipe dictation uses the existing Worker 2.13 and GroqCloud configuration. No database changes are required.
+**Upgrading to Android 2.23** requires Worker 2.14 and Firebase configuration for optional notifications. Existing baskets and history are preserved.
 
 ## Add by barcode
 
@@ -33,6 +33,18 @@ Tap the barcode icon beside **Voz** and **IA**. Allow camera access, centre an E
 ## AI suggestions, recipes and categories
 
 **Recipes (Android 2.22 and Worker 2.13).** In the current basket, tap **IA → Assistente de receitas**, enter a dish, choose 1 to 20 servings and tap **Gerar ingredientes**. Review the quantities and tick the ingredients to buy. Items matched by name in the current basket are marked **Já está no cesto**. Check variants and quantities before tapping **Adicionar**. The preview does not change the basket.
+
+**Family notifications (Android 2.23 and Worker 2.14).** Turn on **Notificações** to receive a count of items added by other sessions after five minutes and an alert when someone finishes shopping. A paired watch can mirror the phone's notifications.
+
+<details>
+<summary>Configure optional Firebase notifications</summary>
+
+1. In Firebase, register Android package `pt.ruialexrib.maravilhabasket` and download `google-services.json`. For debug builds, also register `pt.ruialexrib.maravilhabasket.debug` and download the updated file. Enable the Firebase Cloud Messaging HTTP v1 API.
+2. In [Google Cloud](https://console.cloud.google.com/iam-admin/serviceaccounts), create a dedicated service account in the same project with only the Firebase Cloud Messaging API Admin role (`roles/firebasecloudmessaging.admin`). Under Keys, create a JSON key. Keep both files in the local ignored `secrets/` directory. Never include the private key in Android or source control.
+3. In the Worker settings, create two encrypted secrets. Set `FCM_ANDROID` to the contents of google-services.json and `FCM_SERVICE_ACCOUNT` to the complete service account JSON. Deploy Worker 2.14 with the existing DB binding and access settings. It creates the subscription table automatically. Add a Cron Trigger with `* * * * *` to check for due summaries and retries every minute.
+4. On Android with Google Play services, enable **Notificações**, grant permission and allow the paired watch to mirror the app. The test button checks local display only. Add items from another session and allow five to six minutes plus delivery time. Completing a purchase triggers an immediate delivery attempt. Verify that the originating session stays silent.
+
+</details>
 
 **Recipe dictation (Android 2.22.1).** Tap the microphone beside the dish name to dictate a single phrase in European Portuguese. Review or edit it before generating ingredients. This uses the same local recognition preference and optional phone service as list dictation.
 
@@ -112,7 +124,7 @@ One person sets this up once per family. The Worker runs the API and D1 stores t
    node servidor/preparar.mjs
    ```
 
-5. **Deploy the API.** Open the private folder printed by the command. In the Worker's **Edit code** screen, replace the sample code with the contents of the generated `Worker.js` and select **Deploy**. Open the Worker's HTTPS URL in a browser and check for `MaravilhaBasket 2.13 | D1 OK`.
+5. **Deploy the API.** Open the private folder printed by the command. In the Worker's **Edit code** screen, replace the sample code with the contents of the generated `Worker.js` and select **Deploy**. Open the Worker's HTTPS URL in a browser and check for `MaravilhaBasket 2.14 | D1 OK`.
 6. **Connect the family.** Share the Worker URL and the code in `Family.txt` privately with family members. Keep `Administrator.txt` for the administrator. Never commit any of the three generated files. Follow [Get started](#get-started) on each phone.
 
 [Server setup and security](docs/SETUP.md) · [Backups and recovery](docs/SETUP.md#export-and-recovery) · [Build with Docker](docs/COMPILAR.md)

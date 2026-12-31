@@ -22,7 +22,7 @@ final class ProductLookup {
   try{
    c.setConnectTimeout(6000);c.setReadTimeout(7000);
    c.setUseCaches(false);c.setInstanceFollowRedirects(false);
-   c.setRequestProperty("User-Agent","MaravilhaBasket/2.22.1 (https://github.com/ruialexrib/maravilha-basket)");
+   c.setRequestProperty("User-Agent","MaravilhaBasket/2.23 (https://github.com/ruialexrib/maravilha-basket)");
    int status=c.getResponseCode();
    if(status==404)return "";
    if(status!=200)throw new IOException();

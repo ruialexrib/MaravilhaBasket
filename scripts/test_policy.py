@@ -27,6 +27,12 @@ class PolicyTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             check_manifest(root, False)
         root.append(camera)
+        push = root.findall("application/receiver")[1]
+        permission = ANDROID + "permission"
+        saved = push.attrib.pop(permission)
+        with self.assertRaises(SystemExit):
+            check_manifest(root, False)
+        push.set(permission, saved)
         receiver = root.find("application/receiver")
         receiver.set(ANDROID + "exported", "true")
         with self.assertRaises(SystemExit):

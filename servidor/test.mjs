@@ -4,14 +4,15 @@ import assert from 'node:assert/strict'
 const db=new DatabaseSync(':memory:')
 let now=1800000000000
 Date.now=()=>now
-const DB={prepare(sql){const stmt=db.prepare(sql);return {bind(...args){this.args=args;return this},run(){if(sql.startsWith("SELECT"))return this.all();return {meta:stmt.run(...this.args||[])}},all(){return {results:stmt.all(...this.args||[])}}}},batch(q){db.exec('BEGIN');let a=q.map(x=>x.run());db.exec('COMMIT');return a}}
+const DB={prepare(sql){const stmt=db.prepare(sql);return {first(){return stmt.get(...this.args||[])},bind(...args){this.args=args;return this},run(){if(sql.startsWith("SELECT"))return this.all();return {meta:stmt.run(...this.args||[])}},all(){return {results:stmt.all(...this.args||[])}}}},batch(q){db.exec('BEGIN');let a=q.map(x=>x.run());db.exec('COMMIT');return a}}
 const key='c'.repeat(24),admin='a'.repeat(48),token='b'.repeat(64),next='d'.repeat(24)
 import {createHash} from 'node:crypto'
 const digest=value=>createHash('sha256').update(value).digest('hex')
 const mock=readFileSync('worker/index.js','utf8').replace('api.groq.com','groq.example.org')
+ .replace('async function deliver(', 'async function deliver(env,destination,added,finished,device){return globalThis.testPush(destination,added,finished,device)};async function originalDeliver(')
 const api=(await import('data:text/javascript;base64,'+Buffer.from(mock).toString('base64'))).default
 const root={'X-Admin':admin},dev={'X-Device':token},fam={'X-Cesto':key}
-async function req(op,fields={},status=200,headers=fam,ctx){const r=new Request('https://example.org/lista',{method:'POST',headers,body:JSON.stringify({op,id:crypto.randomUUID(),...fields})});let a=await api.fetch(r,{DB,INITIAL_HASH:digest(key),ADMIN_HASH:digest(admin)},ctx);assert.equal(a.status,status,op+' '+a.status+' expected '+status);if(status===200)return a.json()}
+async function req(op,fields={},status=200,headers=fam,ctx){const r=new Request('https://example.org/lista',{method:'POST',headers,body:JSON.stringify({op,id:crypto.randomUUID(),...fields})});let a=await api.fetch(r,{DB,INITIAL_HASH:digest(key),ADMIN_HASH:digest(admin),FCM_SERVICE_ACCOUNT:'{}'},ctx);assert.equal(a.status,status,op+' '+a.status+' expected '+status);if(status===200)return a.json()}
 try{
 // Upgrade a populated pre-2.9 database without fabricating insertion times.
 db.exec('CREATE TABLE items(id TEXT PRIMARY KEY,name TEXT,done INTEGER DEFAULT 0)')
@@ -198,8 +199,24 @@ await req('enroll',{id,secret:token,name:'Test'})
 }
 db.prepare('UPDATE mb_devices SET stamp=0 WHERE id=?').run(id)
 assert.equal((await req('devices',{},200,root))[0].id,id)
+const peerId=crypto.randomUUID(),peer={'X-Device':'e'.repeat(64)}
+await req('enroll',{id:peerId,secret:peer['X-Device'],name:'Peer'})
+await req('push',{},403,fam)
+await req('push',{},403,root)
+await req('pushConfig',{},403,fam)
+await req('pushConfig',{},503,dev)
+await req('push',{destination:'invalid'},400,dev)
+const pending=who=>db.prepare('SELECT added,due,finished FROM mb_push WHERE device=?').get(who)
+const listen={destination:'synthetic-device-token-for-notification-tests'}
+await req('push',listen,200,peer)
+await req('push',{destination:listen.destination+'-second'},200,dev)
 let a=await req('many',{names:['Milk','Café','Water']},200,dev)
 const inserted=now
+assert.equal(pending(peerId).added,3)
+assert.equal(pending(peerId).due,inserted+300000)
+assert.equal(pending(id).added,0)
+await req('add',{id:a[0].id,name:'Duplicate'},200,dev)
+assert.equal(pending(peerId).added,3)
 assert(a.every(x=>x.addedAt===inserted))
 const pack=JSON.stringify(['1.5','L','Sem açúcar & sem gás'])
 const carried=a[1]
@@ -208,7 +225,48 @@ await req('finish',{items:a},409,dev)
 now+=1000
 let items=await req('check',{id:a[0].id,done:true})
 await req('finish',{items:a},409)
-let b=await req('finish',{items,carry:[a[1].id]})
+assert.equal(pending(peerId).finished,0)
+assert.equal(pending(peerId).added,3)
+const deliveries=[],tasks=[],context={waitUntil(task){tasks.push(task)}}
+let response='sent'
+globalThis.testPush=(destination,added,finished,device)=>{
+ deliveries.push({destination,added,finished,device})
+ return response
+}
+async function tick(){
+ await api.scheduled({}, {DB,FCM_SERVICE_ACCOUNT:'{}'},context)
+ await Promise.all(tasks.splice(0))
+}
+let b=await req('finish',{items,carry:[a[1].id]},200,dev,context)
+await Promise.all(tasks.splice(0))
+assert.deepEqual(deliveries,[{...listen,added:0,finished:1,device:peerId}])
+assert.equal(pending(peerId).finished,0)
+assert.equal(pending(id).finished,0)
+assert.equal(pending(peerId).due,inserted+300000)
+now=inserted+299999
+await tick()
+assert.equal(deliveries.length,1)
+now++
+response='retry'
+await tick()
+assert.equal(deliveries.length,2)
+assert.equal(pending(peerId).added,3)
+await tick()
+assert.equal(deliveries.length,2)
+response='sent'
+now+=120000
+await tick()
+assert.deepEqual(deliveries[2],{...listen,added:3,finished:0,device:peerId})
+assert.equal(pending(peerId).added,0)
+assert.equal(pending(peerId).due,0)
+await tick()
+assert.equal(deliveries.length,3)
+delete globalThis.testPush
+now=inserted+1000
+await req('push',{disable:true},200,dev)
+assert.equal(pending(id),undefined)
+await req('logout',{},200,peer)
+assert.equal(pending(peerId),undefined)
 assert.equal(b[0].addedAt,inserted)
 assert.equal(b[0].details,pack)
 assert.equal(JSON.parse((await req('history'))[0].contents).find(x=>x.id===carried.id).details,pack)

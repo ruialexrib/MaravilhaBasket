@@ -44,6 +44,9 @@ public class Main extends Activity {
   return android.util.Base64.encodeToString(c.getIV(),2)+"."+android.util.Base64.encodeToString(c.doFinal(value.getBytes("UTF-8")),2);
  }
  String read(String name,String fallback)throws Exception{
+  return readProtected(prefs,local,name,fallback);
+ }
+ static String readProtected(SharedPreferences prefs,javax.crypto.SecretKey local,String name,String fallback)throws Exception{
   String raw=prefs.getString(name,null);if(raw==null)return fallback;
   int p=raw.indexOf('.');
   javax.crypto.Cipher c=javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
@@ -166,6 +169,7 @@ public class Main extends Activity {
   editor.apply();
  }
  void reset(){
+  BasketApp.clear(this);
   stopBarcode();recipes.cancel();recipesEnabled=false;
   handler.removeCallbacks(commitRemoval);edits.undo();edits.clear();shopping=false;
   clearBasketPreferences();
@@ -176,13 +180,78 @@ public class Main extends Activity {
  void menu(){
   if(pendingRemoval())return;
   if(busy){note("Aguarda a sincronização.");return;}
-  String[] entries=login?new String[]{"Administração","Sobre","Voz"}:new String[]{"Administração","Sobre","Voz","Terminar sessão"};
+  String[] entries=login?new String[]{"Administração","Sobre","Voz"}:new String[]{"Administração","Sobre","Voz","Notificações","Terminar sessão"};
   new AlertDialog.Builder(this).setTitle("MaravilhaBasket").setItems(entries,(d,i)->{
+   if(i==3){alertOptions();return;}
    if(i==2){voiceOptions();return;}
    if(i==1){about();return;}
    if(i==0){if(endpoint.isEmpty())settings(false);else adminLogin();return;}
    new AlertDialog.Builder(this).setMessage("Terminar a sessão e apagar os dados e o código de administração guardados neste telemóvel?").setPositiveButton("Sair",(x,y)->request("logout",null)).setNegativeButton("Cancelar",null).show();
   }).show();
+ }
+ boolean changingAlerts;
+ void enableAlerts(){changeAlerts(true);}
+ void disableAlerts(){changeAlerts(false);}
+ void changeAlerts(boolean enable){
+  if(changingAlerts||!canAddNotifications())return;
+  changingAlerts=true;
+  final String currentSession=session,currentDevice=deviceId,currentEndpoint=endpoint;
+  if(!enable)BasketApp.clear(this);
+  note(enable?"A ativar notificações…":"Notificações desativadas neste telemóvel.");
+  new Thread(()->{
+   try{
+    JSONObject config=null;
+    JSONObject update=new JSONObject().put("op","push");
+    if(enable){
+     config=call(new JSONObject().put("op","pushConfig").put("app",getPackageName()),"",currentSession,"",currentEndpoint).getJSONObject(0);
+     update.put("destination",BasketApp.token(this,config));
+    }else update.put("disable",true);
+    if(!currentSession.equals(session))return;
+    call(update,"",currentSession,"",currentEndpoint);
+    if(enable){
+     String recipient=BasketApp.recipient(currentDevice),settings=config.toString();
+     runOnUiThread(()->{
+      if(!currentSession.equals(session)||!currentDevice.equals(deviceId))return;
+      prefs.edit().putString("recipient",recipient).putString("pushConfig",settings).putBoolean("alerts",true).commit();
+      com.google.firebase.messaging.FirebaseMessaging.getInstance().setAutoInitEnabled(true);
+      note("Notificações da família ativadas.");
+     });
+    }
+   }catch(Exception e){
+    String error=e.getMessage();
+    String info="HTTP400".equals(error)||"HTTP503".equals(error)?"Verifica a configuração do Firebase no Worker 2.14.":
+     "project".equals(error)?"Reinicia a aplicação para mudar de projeto Firebase.":"Não foi possível ativar os avisos. Verifica a ligação e os serviços Google.";
+    runOnUiThread(()->{if(!isDestroyed())note(enable?info:"Não foi possível cancelar o registo no servidor. Os avisos locais estão desativados.");});
+   }finally{runOnUiThread(()->changingAlerts=false);}
+  },"FamilyNotifications").start();
+ }
+ boolean testAlert;
+ boolean canAddNotifications(){return !isDestroyed()&&!isFinishing()&&!login&&!session.isEmpty();}
+ void requestAlerts(boolean test){
+  testAlert=test;
+  if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=0){
+   requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},FamilyAlerts.PERMISSION);return;
+  }
+  notificationAction();
+ }
+ void notificationAction(){
+  if(!canAddNotifications())return;
+  if(!FamilyAlerts.allowed(this)){note("Permite os avisos nas definições de notificações do Android.");return;}
+  if(testAlert)FamilyAlerts.test(this);else enableAlerts();
+ }
+ void alertOptions(){
+  FamilyAlerts.channels(this);
+  LinearLayout form=box(true);pad(form,18,8);
+  add(form,label("Só recebes avisos de outros dispositivos da família.",16,ink,true),-1,-2,4);
+  add(form,label("Os artigos são agrupados durante 5 minutos. Uma compra concluída gera um aviso separado.",15,gray,false),-1,-2,8);
+  add(form,label("Para receber os avisos no relógio, permite as notificações do MaravilhaBasket na aplicação do relógio.",14,gray,false),-1,-2,10);
+  add(form,label("Ao ativar, o Firebase recebe um identificador deste telemóvel e as contagens, sem nomes de artigos.",14,gray,false),-1,-2,10);
+  add(form,btn("Enviar aviso de teste",white,v->requestAlerts(true)),-1,50,12);
+  add(form,btn("Definições do Android",white,v->startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,getPackageName()))),-1,50,8);
+  ScrollView scroll=new ScrollView(this);scroll.addView(form);
+  boolean enabled=prefs.getBoolean("alerts",false);
+  new AlertDialog.Builder(this).setTitle("Notificações").setView(scroll).setNegativeButton("Fechar",null)
+   .setPositiveButton(enabled?"Desativar":"Ativar",(d,i)->{if(enabled)disableAlerts();else requestAlerts(false);}).show();
  }
  void goBack(){
   if(busy){note("Aguarda a conclusão da operação.");return;}
@@ -328,6 +397,7 @@ public class Main extends Activity {
   if(busy||candidate.equals(endpoint))return;
   try{
    String encrypted=seal("endpoint",candidate);
+   BasketApp.clear(this);
    if(!prefs.edit().clear().putBoolean("v21",true).putString("endpoint",encrypted).commit())throw new IOException();
    endpoint=candidate;aiEnabled=false;transferAdmin=null;session=deviceId=key="";past=false;current=new JSONArray();screen();
   }catch(Exception e){note("Não foi possível guardar a ligação. Fecha e volta a abrir a aplicação.");finish();}
@@ -389,7 +459,7 @@ public class Main extends Activity {
       catch(Exception error){note("Não foi possível guardar o código.");}
       dashboard(admin,result);
      }else if(op.equals("rotate")){
-      if(remove.equals("all")||(!remove.isEmpty()&&remove.equals(deviceId))){clearBasketPreferences();prefs.edit().remove("session").remove("id").remove("list").remove("history").remove("key").apply();session=deviceId=key="";past=false;current=new JSONArray();login=true;}
+      if(remove.equals("all")||(!remove.isEmpty()&&remove.equals(deviceId))){BasketApp.clear(this);clearBasketPreferences();prefs.edit().remove("session").remove("id").remove("list").remove("history").remove("key").apply();session=deviceId=key="";past=false;current=new JSONArray();login=true;}
       TextView v=label(next,17,ink,true);v.setTextIsSelectable(true);pad(v,18,16);
       new AlertDialog.Builder(this).setCancelable(false).setTitle("Novo código da família").setMessage("Guarda o código antes de fechar. Mantém o dedo sobre o texto para o copiar.").setView(v).setPositiveButton("Já guardei",(d,i)->adminLogin()).show();
      }else if(op.equals("backups")){
@@ -953,6 +1023,11 @@ public class Main extends Activity {
  void stopVoice(){if(recognizer!=null){android.speech.SpeechRecognizer old=recognizer;recognizer=null;old.destroy();}if(listening!=null){listening.dismiss();listening=null;}}
  protected void onDestroy(){recipes.cancel();handler.removeCallbacks(commitRemoval);updates.close();handler.removeCallbacks(enterApp);stopVoice();super.onDestroy();}
  public void onRequestPermissionsResult(int n,String[] p,int[] g){super.onRequestPermissionsResult(n,p,g);
+  if(n==FamilyAlerts.PERMISSION){
+   if(g.length>0&&g[0]==0&&canAddNotifications())notificationAction();
+   else note("As notificações estão desativadas. Podes permiti-las nas definições do Android.");
+   return;
+  }
   if(n==CAMERA_REQUEST){
    if(g.length>0&&g[0]==0)startBarcode();else scanFallback("Sem acesso à câmara");
    return;
@@ -1156,7 +1231,10 @@ public class Main extends Activity {
   });
  }
  JSONArray call(JSONObject payload,String access,String token,String admin)throws Exception{
-  HttpURLConnection c=(HttpURLConnection)new URL(endpoint).openConnection();
+  return call(payload,access,token,admin,endpoint);
+ }
+ JSONArray call(JSONObject payload,String access,String token,String admin,String fixedEndpoint)throws Exception{
+  HttpURLConnection c=(HttpURLConnection)new URL(fixedEndpoint).openConnection();
   try{
    c.setConnectTimeout(8500);c.setReadTimeout(20000);c.setInstanceFollowRedirects(false);c.setDoOutput(true);c.setRequestMethod("POST");c.setRequestProperty("Content-Type","application/json");
    if(!access.isEmpty())c.setRequestProperty("X-Cesto",access);
