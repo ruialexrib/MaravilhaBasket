@@ -19,6 +19,8 @@ RUN set -eu; cd /tmp; \
 # Decode retail barcodes locally with ZXing Core (Apache-2.0).
 RUN curl -fsSL --retry 4 https://repo.maven.apache.org/maven2/com/google/zxing/core/3.5.4/core-3.5.4.jar -o /opt/zxing.jar && echo '71de5d89341b5fcf5dd89da7f44e84d825d0e084cdf3ec77c9abe26b0f0ceb13  /opt/zxing.jar' | sha256sum -c -
 ENV ZXING_JAR=/opt/zxing.jar
+COPY scripts/fcm.lock scripts/fcm.sh /opt/
+RUN bash /opt/fcm.sh
 WORKDIR /app
 COPY android/ android/
 COPY tests/ tests/

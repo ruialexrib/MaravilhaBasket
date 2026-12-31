@@ -120,11 +120,68 @@ const categoryPrompt=[
  'Regional bread rolls belong to Padaria e pastelaria. Biscuits belong to Doces e snacks. Pet supplies, including hygiene products for animals, belong to Animais.',
  'Return JSON with a labels array. Copy exactly one category name per product, in input order. Use Outros when uncertain.'
 ].join(' ')
-export default {async fetch(r,{DB,INITIAL_HASH:initial,ADMIN_HASH:owner},ctx){
+const validDestination=value=>typeof value==='string'&&/^[a-zA-Z0-9_:-]{32,4096}$/.test(value)
+let cachedAccess
+const b64url=bytes=>btoa(String.fromCharCode(...bytes)).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_')
+const encoded=value=>b64url(new TextEncoder().encode(JSON.stringify(value)))
+async function messagingAccess(account){
+ const now=Math.floor(Date.now()/1000)
+ if(cachedAccess?.email===account.client_email&&cachedAccess.until>now+90)return cachedAccess.token
+ const url='https://oauth2.googleapis.com/token'
+ const header=encoded({alg:'RS256',typ:'JWT'})
+ const claims=encoded({iss:account.client_email,scope:'https://www.googleapis.com/auth/firebase.messaging',aud:url,iat:now,exp:now+3600})
+ const data=header+'.'+claims
+ const secret=Uint8Array.from(atob(account.private_key.replace(/-----[^-]+-----|\s/g,'')),c=>c.charCodeAt(0))
+ const key=await crypto.subtle.importKey('pkcs8',secret,{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['sign'])
+ const signature=await crypto.subtle.sign('RSASSA-PKCS1-v1_5',key,new TextEncoder().encode(data))
+ const response=await fetch(url,{method:'POST',redirect:'error',signal:AbortSignal.timeout(6000),
+  body:new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',assertion:data+'.'+b64url(new Uint8Array(signature))})})
+ if(!response.ok)throw Error()
+ const value=await response.json()
+ if(!value.access_token)throw Error()
+ cachedAccess={email:account.client_email,token:value.access_token,until:now+Number(value.expires_in)}
+ return value.access_token
+}
+async function deliver(env,destination,added,finished,device){
+ const account=JSON.parse(env.FCM_SERVICE_ACCOUNT)
+ if(!validDestination(destination)||!/^[a-z][a-z0-9-]{4,29}$/.test(account.project_id))throw Error()
+ const access=await messagingAccess(account)
+ const message={token:destination,data:{added:String(added),finished:String(finished),recipient:await hash(device)},android:{priority:'high',ttl:'3600s'}}
+ const response=await fetch('https://fcm.googleapis.com/v1/projects/'+account.project_id+'/messages:send',{
+  method:'POST',redirect:'error',signal:AbortSignal.timeout(6000),
+  headers:{Authorization:'Bearer '+access,'Content-Type':'application/json'},body:JSON.stringify({message})})
+ if(response.ok)return 'sent'
+ if(response.status===401)cachedAccess=undefined
+ if(response.status===404&&(await response.json()).error?.details?.some(x=>x.errorCode==='UNREGISTERED'))return 'gone'
+ return 'retry'
+}
+const pushTable='CREATE TABLE IF NOT EXISTS mb_push(device TEXT PRIMARY KEY REFERENCES mb_devices(id) ON DELETE CASCADE,destination TEXT NOT NULL,added INTEGER NOT NULL DEFAULT 0,due INTEGER NOT NULL DEFAULT 0,finished INTEGER NOT NULL DEFAULT 0,retry INTEGER NOT NULL DEFAULT 0)'
+async function dispatch(db,env){
+ const now=Date.now()
+ const q=(sql,...args)=>db.prepare(sql).bind(...args)
+ const pending=await q("SELECT p.* FROM mb_push p JOIN mb_devices d ON d.id=p.device WHERE max(d.stamp,CAST((SELECT v FROM mb_config WHERE k='session_start') AS INTEGER))>? AND retry<=? AND (finished>0 OR (added>0 AND due<=?)) ORDER BY finished DESC,due LIMIT 20",now-90*dayMs,now,now).all()
+ for(const sub of pending.results){
+  const lease=now+120000
+  const claimed=await q('UPDATE mb_push SET retry=? WHERE device=? AND destination=? AND retry<=? AND added=? AND finished=? AND due=?',lease,sub.device,sub.destination,now,sub.added,sub.finished,sub.due).run()
+  if(!claimed.meta.changes)continue
+  const added=sub.due<=now?sub.added:0
+  try{
+   const status=await deliver(env,sub.destination,added,sub.finished,sub.device)
+   if(status==='gone')await q('DELETE FROM mb_push WHERE device=? AND destination=?',sub.device,sub.destination).run()
+   if(status==='sent')await q('UPDATE mb_push SET added=added-?,finished=finished-?,due=CASE WHEN added=? THEN 0 WHEN ?>0 THEN ? ELSE due END,retry=0 WHERE device=? AND destination=? AND retry=?',added,sub.finished,added,added,now+300000,sub.device,sub.destination,lease).run()
+  }catch{} // A later cron invocation retries after the lease expires.
+ }
+}
+export default {
+ async scheduled(controller,env,ctx){
+  if(env.DB&&env.FCM_SERVICE_ACCOUNT&&await env.DB.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mb_push'").first())ctx.waitUntil(dispatch(env.DB,env))
+ },
+ async fetch(r,env,ctx){
+ const {DB,INITIAL_HASH:initial,ADMIN_HASH:owner}=env
  if(!DB)return new Response('Bind the D1 database as DB',{status:503})
  if(![initial,owner].every(x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x))||initial===owner)return fail(503)
  if(new URL(r.url).pathname!='/lista'){
-  try{await DB.prepare('SELECT 1').all();return new Response('MaravilhaBasket 2.13 | D1 OK',{headers:{'Cache-Control':'no-store'}})}
+  try{await DB.prepare('SELECT 1').all();return new Response('MaravilhaBasket 2.14 | D1 OK',{headers:{'Cache-Control':'no-store'}})}
   catch{return fail(503)}
  }
  if(r.method!=='POST')return fail(405)
@@ -145,6 +202,7 @@ export default {async fetch(r,{DB,INITIAL_HASH:initial,ADMIN_HASH:owner},ctx){
  q('CREATE TABLE IF NOT EXISTS mb_products(k TEXT PRIMARY KEY,category TEXT NOT NULL)'),
  q('CREATE TABLE IF NOT EXISTS mb_config(k TEXT PRIMARY KEY,v TEXT)'),
  q('CREATE TABLE IF NOT EXISTS mb_devices(id TEXT PRIMARY KEY,secret TEXT UNIQUE,label TEXT,stamp INTEGER)'),
+ q(pushTable),
  q('CREATE TABLE IF NOT EXISTS mb_limit(ip TEXT PRIMARY KEY,windowid INTEGER,n INTEGER)')])
  await DB.batch([q('CREATE TABLE IF NOT EXISTS items(id TEXT PRIMARY KEY,name TEXT,done INTEGER DEFAULT 0,addedAt INTEGER)'),q('CREATE TABLE IF NOT EXISTS trips(id TEXT PRIMARY KEY,stamp INTEGER,contents TEXT)')])
  await q("INSERT OR IGNORE INTO mb_config VALUES('session_start',?)",String(now)).run()
@@ -190,6 +248,38 @@ export default {async fetch(r,{DB,INITIAL_HASH:initial,ADMIN_HASH:owner},ctx){
  try{const raw=await r.text();if(raw.length>(managing?16000000:200000))return fail(413);body=JSON.parse(raw)}catch{return fail(400)}
  if(!body||typeof body!=='object')return fail(400)
  const {op,id,name,done,items,carry=[],names}=body
+ const actor=device?.id||''
+ if(op==='pushConfig'){
+  if(!device)return fail(403)
+  try{
+   const account=JSON.parse(env.FCM_SERVICE_ACCOUNT)
+   const cfg=JSON.parse(env.FCM_ANDROID)
+   const client=cfg.client.find(c=>c.client_info.android_client_info.package_name===body.app)
+   if(!client||!['pt.ruialexrib.maravilhabasket','pt.ruialexrib.maravilhabasket.debug'].includes(body.app)||
+      !account.project_id||account.project_id!==cfg.project_info.project_id||!account.private_key||!account.client_email)return fail(503)
+   return reply([{project:account.project_id,sender:cfg.project_info.project_number,appId:client.client_info.mobilesdk_app_id,apiKey:client.api_key[0].current_key}])
+  }catch{return fail(503)}
+ }
+ if(op==='push'){
+  if(!device)return fail(403)
+  if(body.disable===true){
+   await q('DELETE FROM mb_push WHERE device=?',actor).run()
+   return reply([])
+  }
+  if(!env.FCM_SERVICE_ACCOUNT)return fail(503)
+  if(!validDestination(body.destination))return fail(400)
+  await DB.batch([
+   q('DELETE FROM mb_push WHERE destination=? AND device<>?',body.destination,actor),
+   q('INSERT INTO mb_push(device,destination) VALUES(?,?) ON CONFLICT(device) DO UPDATE SET destination=excluded.destination,retry=0 WHERE destination<>excluded.destination',actor,body.destination)
+  ])
+  return reply([])
+ }
+ // Count only successful insertions in the same D1 transaction. Replays add zero.
+ const addItems=commands=>DB.batch([
+  q('UPDATE mb_push SET added=added-(SELECT count(*) FROM items) WHERE device<>?',actor),
+  ...commands,
+  q('UPDATE mb_push SET added=added+(SELECT count(*) FROM items),due=CASE WHEN due=0 AND added+(SELECT count(*) FROM items)>0 THEN ? ELSE due END WHERE device<>?',now+300000,actor)
+ ])
  const config=async()=>JSON.parse((await rows("SELECT v FROM mb_config WHERE k='groq'"))[0]?.v||'null')
  const categories=async()=>[...defaults,...(await rows('SELECT label FROM mb_categories ORDER BY label')).map(x=>x.label),'Outros']
  const auto=async()=>!!(await rows("SELECT 1 FROM mb_config WHERE k='category_auto' AND v='1'"))[0]
@@ -322,7 +412,7 @@ export default {async fetch(r,{DB,INITIAL_HASH:initial,ADMIN_HASH:owner},ctx){
   if(!Array.isArray(names)||!names.length||names.length>12||!names.every(valid)||new Set(names.map(productKey)).size!==names.length)return fail(400)
   if(names.some(n=>!available.some(x=>x.name===n)))return fail(409)
   const commands=names.map(n=>q('INSERT INTO items(id,name,addedAt) SELECT ?,?,? WHERE NOT EXISTS (SELECT 1 FROM items WHERE name=?)',crypto.randomUUID(),n,now,n))
-  await DB.batch(commands)
+  await addItems(commands)
   return grouped(await rows(listSQL))
  }
  if(managing){
@@ -453,10 +543,12 @@ if(op==='finish'){
  const data=JSON.stringify(items), trip=crypto.randomUUID()
  const [result]=await DB.batch([
  q("INSERT OR IGNORE INTO trips SELECT ?,?,("+snapshot+") WHERE (SELECT count(*) FROM items)=? AND NOT EXISTS (SELECT 1 FROM items i WHERE NOT EXISTS (SELECT 1 FROM json_each(?) j WHERE json_extract(j.value,'$.id')=i.id AND json_extract(j.value,'$.done')=i.done AND (json_type(j.value,'$.name') IS NULL OR json_extract(j.value,'$.name')=i.name) AND (json_type(j.value,'$.details') IS NULL OR json_extract(j.value,'$.details') IS i.details)))",trip,Date.now(),items.length,data),
+ q('UPDATE mb_push SET finished=finished+1 WHERE device<>? AND EXISTS(SELECT 1 FROM trips WHERE id=?)',actor,trip),
  q('DELETE FROM items WHERE EXISTS(SELECT 1 FROM trips WHERE id=?) AND (done=1 OR id NOT IN (SELECT value FROM json_each(?)))',trip,JSON.stringify(carry))
  ])
  if(!result.meta.changes)return fail(409)
-}else if(op==='add'&&valid(name))await q('INSERT OR IGNORE INTO items(id,name,addedAt) VALUES (?,?,?)',id,name.trim(),now).run()
+ if(ctx&&env.FCM_SERVICE_ACCOUNT)ctx.waitUntil(dispatch(DB,env).catch(()=>{}))
+}else if(op==='add'&&valid(name))await addItems([q('INSERT OR IGNORE INTO items(id,name,addedAt) VALUES (?,?,?)',id,name.trim(),now)])
 else if(op==='recipeAdd'){
  if(!device)return fail(403)
  if(!await config())return fail(409)
@@ -469,18 +561,18 @@ else if(op==='recipeAdd'){
   if(!existing.has(productKey(n)))commands.push(q('INSERT OR IGNORE INTO items(id,name,addedAt,details) SELECT ?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM items WHERE trim(name)=? COLLATE NOCASE)',
    id.slice(0,32)+i.toString(16).padStart(4,'0'),n.trim(),now,info[i],n.trim()))
  })
- if(commands.length)await DB.batch(commands)
+ if(commands.length)await addItems(commands)
 }
 else if(op==='many'&&Array.isArray(names)&&names.length&&names.length<=30&&names.every(valid)){
  const info=body.itemDetails
  if(info!==undefined&&(!device||!Array.isArray(info)||info.length!==names.length||!info.every(x=>x===null||validDetails(x))))return fail(400)
- await DB.batch(names.map((n,i)=>q('INSERT OR IGNORE INTO items(id,name,addedAt,details) VALUES (?,?,?,?)',id.slice(0,32)+i.toString(16).padStart(4,'0'),n.trim(),now,info?.[i]??null)))
+ await addItems(names.map((n,i)=>q('INSERT OR IGNORE INTO items(id,name,addedAt,details) VALUES (?,?,?,?)',id.slice(0,32)+i.toString(16).padStart(4,'0'),n.trim(),now,info?.[i]??null)))
 }
 else if(op==='addDetailed'||op==='saveItem'){
  if(!device)return fail(403)
  if(!valid(name)||/[\r\n]/.test(name)||!validDetails(body.details))return fail(400)
  if(op==='addDetailed'){
-  await q('INSERT OR IGNORE INTO items(id,name,addedAt,details) VALUES(?,?,?,?)',id,name.trim(),now,body.details).run()
+  await addItems([q('INSERT OR IGNORE INTO items(id,name,addedAt,details) VALUES(?,?,?,?)',id,name.trim(),now,body.details)])
  }else{
   if(!valid(body.previous)||typeof body.before!=='string')return fail(400)
   const result=await q("UPDATE items SET name=?,details=? WHERE id=? AND name=? AND coalesce(details,'')=? AND EXISTS (SELECT 1 FROM mb_devices WHERE id=? AND secret=? AND "+active+')',

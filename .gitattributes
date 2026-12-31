@@ -6,3 +6,4 @@ Dockerfile text eol=lf
 *.mjs text eol=lf
 *.js text eol=lf
 *.png binary
+scripts/fcm.lock text eol=lf

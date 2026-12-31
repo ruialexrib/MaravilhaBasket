@@ -4,6 +4,8 @@
 !scripts/
 !scripts/run.sh
 !scripts/test.sh
+!scripts/fcm.lock
+!scripts/fcm.sh
 !android/
 !android/*.java
 !android/assets/
